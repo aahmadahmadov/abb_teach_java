@@ -118,9 +118,7 @@ public class GlobalExceptionHandler {
         return build(request, ex, ErrorCode.INTERNAL_ERROR, null);
     }
 
-    private ResponseEntity<ErrorResponse> build(HttpServletRequest request, Exception ex,
-                                                ErrorCode errorCode, Map<String, String> errors,
-                                                Object... args) {
+    private ResponseEntity<ErrorResponse> build(HttpServletRequest request, Exception ex, ErrorCode errorCode, Map<String, String> errors, Object... args) {
 
         HttpStatus status = errorCode.getStatus();
         logError(request, ex, errorCode, errors, args);
@@ -133,11 +131,7 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(status.value(), errorCode.getCode(), message, errors != null ? errors : Map.of(), MDC.get("traceId"), LocalDateTime.now()));
     }
 
-    private void logError(HttpServletRequest request,
-                          Exception ex,
-                          ErrorCode errorCode,
-                          Map<String, String> errors,
-                          Object[] args) {
+    private void logError(HttpServletRequest request, Exception ex, ErrorCode errorCode, Map<String, String> errors, Object[] args) {
 
         String text = "Request failed: " + request.getMethod() + " " + request.getRequestURI()
                 + " -> " + errorCode.getStatus().value() + " " + errorCode.getCode()
