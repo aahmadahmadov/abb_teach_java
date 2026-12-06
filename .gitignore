@@ -34,3 +34,6 @@ Thumbs.db
 # Environment / local config
 *.env
 .env
+
+# Gradle wrapper jar repoda olmalidir
+!**/gradle/wrapper/gradle-wrapper.jar
