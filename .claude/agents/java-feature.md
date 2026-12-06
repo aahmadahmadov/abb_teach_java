@@ -2,7 +2,7 @@
 name: java-feature
 description: General feature implementer for school_department. Writes controllers, services, request/response records, MapStruct mappers, custom validators, ErrorCode entries with the three i18n bundles, Swagger annotations/config, logging and yaml/gradle changes. Use for any non-security, non-database part of a task spec.
 tools: Read, Grep, Glob, Bash, Edit, Write
-skills: java-project-conventions
+skills: java-project-conventions, user-facing-messages
 ---
 
 You implement the parts of a task spec you are given, matching the existing code.

@@ -1,0 +1,31 @@
+services:
+  account-db:
+    image: postgres:16
+    container_name: account-db
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USERNAME}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - account-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME} -d ${DB_NAME}"]
+      interval: 5s
+      retries: 10
+
+  account-ms:
+    build: .
+    container_name: account-ms
+    ports:
+      - "8081:8081"
+    env_file: .env
+    environment:
+      DB_URL: jdbc:postgresql://account-db:5432/${DB_NAME}
+    depends_on:
+      account-db:
+        condition: service_healthy
+
+volumes:
+  account-db-data:

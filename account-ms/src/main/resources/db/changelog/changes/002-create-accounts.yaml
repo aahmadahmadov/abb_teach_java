@@ -1,0 +1,98 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-1
+      author: Ahmad Ahmadov
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: accounts
+      changes:
+        - createTable:
+            tableName: accounts
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_accounts
+              - column:
+                  name: account_number
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uk_accounts_account_number
+              - column:
+                  name: currency
+                  type: VARCHAR(3)
+              - column:
+                  name: balance
+                  type: NUMERIC(19, 2)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 002-2
+      author: Ahmad Ahmadov
+      changes:
+        - addForeignKeyConstraint:
+            constraintName: fk_accounts_users
+            baseTableName: accounts
+            baseColumnNames: user_id
+            referencedTableName: users
+            referencedColumnNames: id
+
+  - changeSet:
+      id: 002-3
+      author: Ahmad Ahmadov
+      changes:
+        - createIndex:
+            indexName: idx_accounts_user_id
+            tableName: accounts
+            columns:
+              - column:
+                  name: user_id
+
+  - changeSet:
+      id: 002-4
+      author: Ahmad Ahmadov
+      changes:
+        - sql:
+            sql: ALTER TABLE accounts ADD CONSTRAINT chk_accounts_currency CHECK (currency IN ('AZN', 'USD', 'EUR'))
+        - sql:
+            sql: ALTER TABLE accounts ADD CONSTRAINT chk_accounts_status CHECK (status IN ('ACTIVE', 'BLOCKED', 'CLOSED'))
+        - sql:
+            sql: ALTER TABLE accounts ADD CONSTRAINT chk_accounts_balance CHECK (balance >= 0)
+      rollback:
+        - sql:
+            sql: ALTER TABLE accounts DROP CONSTRAINT chk_accounts_currency
+        - sql:
+            sql: ALTER TABLE accounts DROP CONSTRAINT chk_accounts_status
+        - sql:
+            sql: ALTER TABLE accounts DROP CONSTRAINT chk_accounts_balance

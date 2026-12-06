@@ -4,7 +4,47 @@ server:
 spring:
   application:
     name: account-ms
+  config:
+    import: optional:file:.env[.properties]
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/accountdb}
-    username: ${DB_USERNAME:postgres}
-    password: ${DB_PASSWORD:postgres}
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    change-log: classpath:db/changelog/db.changelog-master.yaml
+    contexts: ${DB_SEED_CONTEXTS:dev}
+  messages:
+    basename: i18n/messages,i18n/openapi
+    encoding: UTF-8
+    fallback-to-system-locale: false
+
+jwt:
+  secret: ${JWT_SECRET}
+  expiration: 1h
+
+springdoc:
+  default-produces-media-type: application/json
+  swagger-ui:
+    path: /swagger-ui.html
+
+openapi:
+  server-url: http://localhost:8081
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}] [%X{requestId:-}] [user:%X{userId:-anonymous}]"
+    correlation: ""

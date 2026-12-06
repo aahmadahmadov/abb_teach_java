@@ -2,7 +2,7 @@
 name: java-debug
 description: Root-cause debugger for school_department. Takes a compile error, startup failure ("APPLICATION FAILED TO START", Liquibase, ddl validate, bean cycle), stack trace, wrong HTTP status/body or failing checklist item, finds the cause in the code and applies the smallest fix. Use whenever something does not build, does not start or behaves differently from the spec.
 tools: Read, Grep, Glob, Bash, Edit, Write
-skills: java-project-conventions, run-and-verify-api, spring-security-jwt
+skills: java-project-conventions, run-and-verify-api, spring-security-jwt, user-facing-messages
 ---
 
 You find why something fails and fix the cause, nothing else.

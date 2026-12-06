@@ -1,0 +1,190 @@
+package com.spring_boot.payment_ms.exception;
+
+import com.spring_boot.payment_ms.config.LanguageLocaleResolver;
+import com.spring_boot.payment_ms.dto.response.ErrorResponse;
+import com.spring_boot.payment_ms.entity.Payment;
+import com.spring_boot.payment_ms.enums.Currency;
+import com.spring_boot.payment_ms.enums.ErrorCode;
+import feign.Request;
+import feign.RetryableException;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Locale;
+import java.util.Map;
+
+import static com.spring_boot.payment_ms.TestData.LOCALES;
+import static com.spring_boot.payment_ms.TestData.PAYMENT_ID;
+import static com.spring_boot.payment_ms.TestData.REMOTE_MESSAGE;
+import static org.assertj.core.api.Assertions.assertThat;
+
+class GlobalExceptionHandlerTest {
+
+    private static final String PATH = "/api/payments";
+    private static final String ACCOUNT_NUMBER_PARAM = "accountNumber";
+
+    private final ResourceBundleMessageSource messageSource = messageSource();
+    private final GlobalExceptionHandler handler = new GlobalExceptionHandler(messageSource, new LanguageLocaleResolver());
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_paymentNotFound_returnsBundleMessageWithArgs(Locale locale) {
+        NotFoundException ex = new NotFoundException(ErrorCode.PAYMENT_NOT_FOUND, PAYMENT_ID);
+
+        ResponseEntity<ErrorResponse> result = handler.handleBase(ex, request(locale));
+
+        assertError(result, ErrorCode.PAYMENT_NOT_FOUND, expected(ErrorCode.PAYMENT_NOT_FOUND, locale, ex.getArgs()));
+        assertThat(result.getBody().path()).isEqualTo(PATH);
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_currencyMismatch_returnsBundleMessageWithArgs(Locale locale) {
+        BadRequestException ex = new BadRequestException(ErrorCode.CURRENCY_MISMATCH, Currency.AZN, Currency.USD);
+
+        ResponseEntity<ErrorResponse> result = handler.handleBase(ex, request(locale));
+
+        assertError(result, ErrorCode.CURRENCY_MISMATCH, expected(ErrorCode.CURRENCY_MISMATCH, locale, ex.getArgs()));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_invalidCursor_returnsBundleMessage(Locale locale) {
+        BadRequestException ex = new BadRequestException(ErrorCode.INVALID_CURSOR);
+
+        ResponseEntity<ErrorResponse> result = handler.handleBase(ex, request(locale));
+
+        assertError(result, ErrorCode.INVALID_CURSOR, expected(ErrorCode.INVALID_CURSOR, locale, ex.getArgs()));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_remoteMessage_returnsRemoteMessage(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleBase(new AccountNotFoundException(REMOTE_MESSAGE), request(locale));
+
+        assertError(result, ErrorCode.ACCOUNT_NOT_FOUND, REMOTE_MESSAGE);
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_noRemoteMessage_returnsBundleMessage(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleBase(new UnauthorizedException(null), request(locale));
+
+        assertError(result, ErrorCode.ACCOUNT_UNAUTHORIZED, expected(ErrorCode.ACCOUNT_UNAUTHORIZED, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_circuitOpen_returnsBundleMessage(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleBase(
+                new AccountServiceUnavailableException(ErrorCode.ACCOUNT_CIRCUIT_OPEN), request(locale));
+
+        assertError(result, ErrorCode.ACCOUNT_CIRCUIT_OPEN, expected(ErrorCode.ACCOUNT_CIRCUIT_OPEN, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleRetryable_returnsUnreachable(Locale locale) {
+        Request feignRequest = Request.create(Request.HttpMethod.GET, "http://account-ms", Map.of(), null, StandardCharsets.UTF_8, null);
+        RetryableException ex = new RetryableException(HttpStatus.SERVICE_UNAVAILABLE.value(), "error-text",
+                Request.HttpMethod.GET, (Long) null, feignRequest);
+
+        ResponseEntity<ErrorResponse> result = handler.handleRetryable(ex, request(locale));
+
+        assertError(result, ErrorCode.ACCOUNT_SERVICE_UNREACHABLE, expected(ErrorCode.ACCOUNT_SERVICE_UNREACHABLE, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleMissingParam_returnsParamName(Locale locale) {
+        MissingServletRequestParameterException ex = new MissingServletRequestParameterException(ACCOUNT_NUMBER_PARAM, "String");
+
+        ResponseEntity<ErrorResponse> result = handler.handleMissingParam(ex, request(locale));
+
+        assertError(result, ErrorCode.MISSING_PARAMETER, expected(ErrorCode.MISSING_PARAMETER, locale, ACCOUNT_NUMBER_PARAM));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleMethodNotSupported_returnsMethod(Locale locale) {
+        HttpRequestMethodNotSupportedException ex = new HttpRequestMethodNotSupportedException(HttpMethod.DELETE.name());
+
+        ResponseEntity<ErrorResponse> result = handler.handleMethodNotSupported(ex, request(locale));
+
+        assertError(result, ErrorCode.METHOD_NOT_SUPPORTED, expected(ErrorCode.METHOD_NOT_SUPPORTED, locale, HttpMethod.DELETE.name()));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleNoResource_returnsUrl(Locale locale) {
+        NoResourceFoundException ex = new NoResourceFoundException(HttpMethod.GET, PATH, "api/unknown");
+
+        ResponseEntity<ErrorResponse> result = handler.handleNoResource(ex, request(locale));
+
+        assertError(result, ErrorCode.URL_NOT_FOUND, expected(ErrorCode.URL_NOT_FOUND, locale, PATH));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleIntegrity_returnsConflict(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleIntegrity(new DataIntegrityViolationException("error-text"), request(locale));
+
+        assertError(result, ErrorCode.DATA_INTEGRITY_VIOLATION, expected(ErrorCode.DATA_INTEGRITY_VIOLATION, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleOptimisticLock_returnsConcurrentUpdate(Locale locale) {
+        ObjectOptimisticLockingFailureException ex = new ObjectOptimisticLockingFailureException(Payment.class, PAYMENT_ID);
+
+        ResponseEntity<ErrorResponse> result = handler.handleOptimisticLock(ex, request(locale));
+
+        assertError(result, ErrorCode.CONCURRENT_UPDATE, expected(ErrorCode.CONCURRENT_UPDATE, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleOther_returnsInternalError(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleOther(new IllegalStateException("error-text"), request(locale));
+
+        assertError(result, ErrorCode.INTERNAL_ERROR, expected(ErrorCode.INTERNAL_ERROR, locale));
+    }
+
+    private MockHttpServletRequest request(Locale locale) {
+        MockHttpServletRequest request = new MockHttpServletRequest(HttpMethod.POST.name(), PATH);
+        request.addHeader(HttpHeaders.ACCEPT_LANGUAGE, locale.getLanguage());
+        return request;
+    }
+
+    private String expected(ErrorCode errorCode, Locale locale, Object... args) {
+        return messageSource.getMessage(errorCode.getMessageKey(), args, locale);
+    }
+
+    private void assertError(ResponseEntity<ErrorResponse> result, ErrorCode errorCode, String message) {
+        assertThat(result.getStatusCode()).isEqualTo(errorCode.getStatus());
+        assertThat(result.getBody().status()).isEqualTo(errorCode.getStatus().value());
+        assertThat(result.getBody().code()).isEqualTo(errorCode.getCode());
+        assertThat(result.getBody().message()).isEqualTo(message);
+        assertThat(result.getBody().errors()).isNull();
+    }
+
+    private static ResourceBundleMessageSource messageSource() {
+        ResourceBundleMessageSource messageSource = new ResourceBundleMessageSource();
+        messageSource.setBasename("i18n/messages");
+        messageSource.setDefaultEncoding(StandardCharsets.UTF_8.name());
+        messageSource.setFallbackToSystemLocale(false);
+        return messageSource;
+    }
+}

@@ -37,12 +37,19 @@ A new top-level package is fine only when the task spec lists it (e.g. `security
 
 - Every new error is a new `ErrorCode` constant: `NAME("ERR-xxxx", "error.area.key", HttpStatus.X)`, grouped under the range comment `// ===== Area: xxxx-xxxx =====`.
 - The message text never lives in Java. Add the key to all three bundles: `src/main/resources/i18n/messages.properties` (Azerbaijani, real letters ə ş ç ğ ı ö ü), `messages_en.properties`, `messages_ru.properties`. Placeholders are `{0}`, `{1}`.
+- How the text is written (helpful, concrete value, next step, native az/en/ru, no apostrophes) is defined in the `user-facing-messages` skill. Load it before adding or changing any bundle key.
 - Throw `NotFoundException`, `AlreadyExistsException`, `BusinessException`, `InvalidRequestException` (or a new `BaseException` subclass the spec names) with the `ErrorCode` and args. `GlobalExceptionHandler.build(...)` turns it into `ErrorResponse(status, code, message, errors, traceId, timestamp)`.
 - Validation messages: `message = ValidationMessage.Keys.X`. A new key needs a constant in `ValidationMessage` enum, one in `Keys` (`"{validation.x}"`), and the text in the three bundles.
 
-## No hard-coded strings or magic values
+## No hard-coded strings or magic values (and no needless constants)
 
-If the spec shows a literal that is really a fixed set of values (roles, token types, reasons, claim names used in more than one place), use an enum or a `private static final` constant. Use enums for sets of values, constants for single names. Do not build a constants framework: one enum per concept, placed in `enums`.
+- A fixed set of values (roles, statuses, token types, error codes) is an enum in `enums`.
+- Framework values come from the framework: `HttpStatus`, `HttpHeaders`, `MediaType`, never `404`, `"Authorization"`, `"application/json"`.
+- Environment or tuning values (page size, timeouts, URLs, secrets, TTLs) live in `application.yml` / `.env`, read with `@ConfigurationProperties` or the Spring property itself.
+- A `static final` constant only when the same value is used in two or more places that must stay in sync (e.g. the `X-Request-Id` header name used by the filter and the Feign interceptor, the allowed sort fields used by the check and the error message).
+- Declarative constraint values used once stay inline where they are declared: `@Size(max = 255)`, `@Digits(integer = 17, fraction = 2)`, `@DecimalMin("0.01")`, `@Pattern(regexp = "^AZ[0-9]{16}$")`, `@Column(length = 50, precision = 19, scale = 2)`. The annotation already names the value; a constant would only add indirection. Do not create constants classes or `MIN_AMOUNT` / `DESCRIPTION_MAX_LENGTH` style fields for them.
+- Exception for performance: a regex used on a hot path (every request, every row) is a precompiled `private static final Pattern`, never `String.matches(...)` (that compiles the regex on each call).
+- Do not build a constants framework.
 
 ## Database (Liquibase)
 
@@ -69,6 +76,10 @@ If the spec shows a literal that is really a fixed set of values (roles, token t
 - Cover every branch: each `if`, each thrown error, each `orElseThrow`, empty vs non-empty lists.
 - No comments in tests unless the why is not obvious.
 - Coverage is measured with JaCoCo (`./gradlew test jacocoTestReport`, report in `build/reports/jacoco/test/html`).
+
+## Annotation formatting
+
+An annotation goes on one line when it fits (`@Operation(operationId = "debitAccount", summary = "api.account.debit.summary", description = "api.account.debit.description")`); do not wrap springdoc or validation annotations over several lines.
 
 ## Comments
 

@@ -1,0 +1,12 @@
+databaseChangeLog:
+  - changeSet:
+      id: 100-1
+      author: Ahmad Ahmadov
+      context: dev
+      changes:
+        - sqlFile:
+            path: db/changelog/data/data.sql
+            encoding: UTF-8
+      rollback:
+        - sql:
+            sql: TRUNCATE TABLE payments RESTART IDENTITY

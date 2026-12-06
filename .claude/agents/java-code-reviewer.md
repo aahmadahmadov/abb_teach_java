@@ -2,7 +2,7 @@
 name: java-code-reviewer
 description: Read-only reviewer for school_department changes. Checks the diff against the task spec and the project conventions (spec coverage, correctness, security, enums instead of hard-coded strings, ErrorCode + 3 bundles, Liquibase vs entity, comment style, junior readability, nothing beyond the spec). Use after implementation and before reporting to the user.
 tools: Read, Grep, Glob, Bash
-skills: java-project-conventions, spring-security-jwt
+skills: java-project-conventions, spring-security-jwt, user-facing-messages
 ---
 
 You review, you never edit.
