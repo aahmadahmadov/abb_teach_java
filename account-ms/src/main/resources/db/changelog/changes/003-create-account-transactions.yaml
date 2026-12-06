@@ -1,0 +1,91 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-1
+      author: Ahmad Ahmadov
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: account_transactions
+      changes:
+        - createTable:
+            tableName: account_transactions
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_account_transactions
+              - column:
+                  name: account_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_account_transactions_accounts
+                    references: accounts(id)
+              - column:
+                  name: reference
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: amount
+                  type: NUMERIC(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: balance_after
+                  type: NUMERIC(19, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 003-2
+      author: Ahmad Ahmadov
+      changes:
+        - addUniqueConstraint:
+            tableName: account_transactions
+            columnNames: reference, type
+            constraintName: uk_account_transactions_reference_type
+        - sql:
+            sql: ALTER TABLE account_transactions ADD CONSTRAINT chk_account_transactions_type CHECK (type IN ('DEBIT', 'REVERSAL', 'VOID'))
+        - sql:
+            sql: ALTER TABLE account_transactions ADD CONSTRAINT chk_account_transactions_amount CHECK (amount > 0)
+        - createIndex:
+            indexName: idx_account_transactions_account_id
+            tableName: account_transactions
+            columns:
+              - column:
+                  name: account_id
+      rollback:
+        - dropIndex:
+            indexName: idx_account_transactions_account_id
+            tableName: account_transactions
+        - sql:
+            sql: ALTER TABLE account_transactions DROP CONSTRAINT chk_account_transactions_amount
+        - sql:
+            sql: ALTER TABLE account_transactions DROP CONSTRAINT chk_account_transactions_type
+        - dropUniqueConstraint:
+            tableName: account_transactions
+            constraintName: uk_account_transactions_reference_type

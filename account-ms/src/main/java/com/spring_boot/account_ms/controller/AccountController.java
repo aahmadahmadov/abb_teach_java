@@ -5,6 +5,7 @@ import com.spring_boot.account_ms.dto.request.CreateAccountRequest;
 import com.spring_boot.account_ms.dto.request.DebitRequest;
 import com.spring_boot.account_ms.dto.response.AccountResponse;
 import com.spring_boot.account_ms.enums.ErrorCode;
+import com.spring_boot.account_ms.idempotency.Idempotent;
 import com.spring_boot.account_ms.security.AuthUser;
 import com.spring_boot.account_ms.service.AccountService;
 import com.spring_boot.account_ms.validation.AzAccountNumber;
@@ -37,6 +38,7 @@ public class AccountController {
 
     @Operation(operationId = "createAccount", summary = "api.account.create.summary", description = "api.account.create.description")
     @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNSUPPORTED_MEDIA_TYPE})
+    @Idempotent
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AccountResponse create(@Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
@@ -61,13 +63,22 @@ public class AccountController {
 
     @Operation(operationId = "debitAccount", summary = "api.account.debit.summary", description = "api.account.debit.description")
     @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNSUPPORTED_MEDIA_TYPE,
-            ErrorCode.ACCOUNT_NOT_ACTIVE, ErrorCode.INSUFFICIENT_BALANCE, ErrorCode.ACCOUNT_ACCESS_DENIED,
-            ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.CONCURRENT_UPDATE})
+            ErrorCode.ACCOUNT_NOT_ACTIVE, ErrorCode.INSUFFICIENT_BALANCE, ErrorCode.ACCESS_DENIED,
+            ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.DEBIT_REFERENCE_CONFLICT, ErrorCode.DEBIT_REFERENCE_CLOSED})
     @PostMapping("/by-number/{accountNumber}/debit")
-    public AccountResponse debit(@Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
-                                 @Parameter(description = "api.param.accountNumber", example = ACCOUNT_NUMBER_EXAMPLE)
+    public AccountResponse debit(@Parameter(description = "api.param.accountNumber", example = ACCOUNT_NUMBER_EXAMPLE)
                                  @PathVariable @AzAccountNumber String accountNumber,
                                  @Valid @RequestBody DebitRequest request) {
-        return accountService.debit(accountNumber, request, authUser);
+        return accountService.debit(accountNumber, request);
+    }
+
+    @Operation(operationId = "reverseDebit", summary = "api.account.reverse.summary", description = "api.account.reverse.description")
+    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+            ErrorCode.ACCESS_DENIED, ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.DEBIT_REFERENCE_CONFLICT})
+    @PostMapping("/by-number/{accountNumber}/reverse")
+    public AccountResponse reverse(@Parameter(description = "api.param.accountNumber", example = ACCOUNT_NUMBER_EXAMPLE)
+                                   @PathVariable @AzAccountNumber String accountNumber,
+                                   @Valid @RequestBody DebitRequest request) {
+        return accountService.reverse(accountNumber, request);
     }
 }

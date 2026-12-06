@@ -21,7 +21,7 @@ spring:
       ddl-auto: validate
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
-    contexts: ${DB_SEED_CONTEXTS:dev}
+    contexts: ${DB_SEED_CONTEXTS:prod}
   messages:
     basename: i18n/messages,i18n/openapi
     encoding: UTF-8
@@ -30,6 +30,11 @@ spring:
 jwt:
   secret: ${JWT_SECRET}
   expiration: 1h
+
+idempotency:
+  ttl: 24h
+  cleanup:
+    fixed-delay: 1h
 
 springdoc:
   default-produces-media-type: application/json

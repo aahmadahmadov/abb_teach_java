@@ -27,7 +27,12 @@ public class AccountClientFallbackFactory implements FallbackFactory<AccountClie
             }
 
             @Override
-            public AccountResponse debit(String accountNumber, DebitRequest request) {
+            public AccountResponse debit(String authorization, String accountNumber, DebitRequest request) {
+                throw exception;
+            }
+
+            @Override
+            public AccountResponse reverse(String authorization, String accountNumber, DebitRequest request) {
                 throw exception;
             }
         };

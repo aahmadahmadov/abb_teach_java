@@ -3,3 +3,9 @@ databaseChangeLog:
       file: db/changelog/changes/001-create-payments.yaml
   - include:
       file: db/changelog/changes/100-seed-data.yaml
+  - include:
+      file: db/changelog/changes/002-add-payment-ownership-and-reference.yaml
+  - include:
+      file: db/changelog/changes/003-create-idempotency-keys.yaml
+  - include:
+      file: db/changelog/changes/004-payments-status-not-null.yaml

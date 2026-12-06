@@ -35,6 +35,7 @@ class JwtAuthenticationFilterTest {
 
     private static final Long USER_ID = 2L;
     private static final String EMAIL = "aysel@bank.az";
+    private static final String SERVICE_NAME = "payment-ms";
     private static final Duration EXPIRATION = Duration.ofHours(1);
     private static final String BEARER_PREFIX = JwtService.BEARER + " ";
 
@@ -94,6 +95,19 @@ class JwtAuthenticationFilterTest {
         filter().doFilter(request, response, (req, res) -> userIdInChain.set(MDC.get(JwtAuthenticationFilter.USER_ID)));
 
         assertThat(userIdInChain.get()).isEqualTo(String.valueOf(USER_ID));
+        assertThat(MDC.get(JwtAuthenticationFilter.USER_ID)).isNull();
+    }
+
+    @Test
+    void doFilter_serviceTokenWithoutUserId_putsServiceNameIntoMdc() throws Exception {
+        String token = jwtService.generate(TestData.user(null, SERVICE_NAME, Role.SERVICE));
+        request.addHeader(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + token);
+        AtomicReference<String> userIdInChain = new AtomicReference<>();
+
+        filter().doFilter(request, response, (req, res) -> userIdInChain.set(MDC.get(JwtAuthenticationFilter.USER_ID)));
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getPrincipal()).isEqualTo(new AuthUser(null, SERVICE_NAME, Role.SERVICE));
+        assertThat(userIdInChain.get()).isEqualTo(SERVICE_NAME);
         assertThat(MDC.get(JwtAuthenticationFilter.USER_ID)).isNull();
     }
 

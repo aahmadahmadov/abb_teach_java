@@ -19,7 +19,7 @@ public class LoggingAspect {
 
     public static final String MASK = "***";
 
-    private static final Set<String> SECRET_PARAMS = Set.of("password", "accessToken");
+    private static final Set<String> SECRET_PARAMS = Set.of("password", "accessToken", "authorization");
 
     @Pointcut("within(com.spring_boot.account_ms.controller..*)")
     public void controllerLayer() {
@@ -29,17 +29,22 @@ public class LoggingAspect {
     public void serviceLayer() {
     }
 
-    @Around("controllerLayer() || serviceLayer()")
+    @Pointcut("execution(* com.spring_boot.account_ms.client..*Client.*(..))")
+    public void clientLayer() {
+    }
+
+    @Around("controllerLayer() || serviceLayer() || clientLayer()")
     public Object logAround(ProceedingJoinPoint pjp) throws Throwable {
 
         String method = pjp.getSignature().getDeclaringType().getSimpleName() + "." + pjp.getSignature().getName();
 
-        boolean controller = pjp.getSignature().getDeclaringTypeName().contains(".controller.");
+        String typeName = pjp.getSignature().getDeclaringTypeName();
+        boolean info = typeName.contains(".controller.") || typeName.contains(".client.");
 
         if (log.isDebugEnabled()) {
             log.debug("--> " + method + " args=" + Arrays.toString(maskSecrets(pjp)));
         } else {
-            write(controller, "--> " + method);
+            write(info, "--> " + method);
         }
 
         long start = System.currentTimeMillis();
@@ -48,7 +53,7 @@ public class LoggingAspect {
 
             Object result = pjp.proceed();
 
-            write(controller, "<-- " + method + " (" + (System.currentTimeMillis() - start) + " ms)");
+            write(info, "<-- " + method + " (" + (System.currentTimeMillis() - start) + " ms)");
 
             return result;
         } catch (Throwable ex) {
@@ -58,7 +63,7 @@ public class LoggingAspect {
                 error = error + " " + baseException.getErrorCode().getCode();
             }
 
-            write(controller, "<x- " + method + " (" + (System.currentTimeMillis() - start) + " ms) " + error);
+            write(info, "<x- " + method + " (" + (System.currentTimeMillis() - start) + " ms) " + error);
 
             throw ex;
         }
@@ -78,9 +83,9 @@ public class LoggingAspect {
         return args;
     }
 
-    private void write(boolean controller, String message) {
+    private void write(boolean info, String message) {
 
-        if (controller) {
+        if (info) {
             log.info(message);
         } else {
             log.debug(message);

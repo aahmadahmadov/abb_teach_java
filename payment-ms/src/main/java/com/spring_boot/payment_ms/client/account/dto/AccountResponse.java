@@ -5,5 +5,5 @@ import com.spring_boot.payment_ms.enums.Currency;
 
 import java.math.BigDecimal;
 
-public record AccountResponse(Long id, String accountNumber, Currency currency, BigDecimal balance, AccountStatus status) {
+public record AccountResponse(Long id, String accountNumber, Currency currency, BigDecimal balance, AccountStatus status, Long userId) {
 }

@@ -7,7 +7,6 @@ import com.spring_boot.payment_ms.enums.Currency;
 import com.spring_boot.payment_ms.enums.PaymentStatus;
 import org.junit.jupiter.api.Test;
 
-
 import static com.spring_boot.payment_ms.TestData.ACCOUNT_ID;
 import static com.spring_boot.payment_ms.TestData.ACCOUNT_NUMBER;
 import static com.spring_boot.payment_ms.TestData.AMOUNT;
@@ -19,7 +18,7 @@ class PaymentMapperTest {
     private final PaymentMapper mapper = new PaymentMapperImpl();
 
     @Test
-    void toEntity_request_copiesFieldsWithoutIdAndStatus() {
+    void toEntity_request_copiesFieldsWithoutIdStatusOwnerAndReference() {
         CreatePaymentRequest request = new CreatePaymentRequest(ACCOUNT_NUMBER, AMOUNT, Currency.AZN, DESCRIPTION);
 
         Payment result = mapper.toEntity(request);
@@ -31,6 +30,8 @@ class PaymentMapperTest {
         assertThat(result.getId()).isNull();
         assertThat(result.getAccountId()).isNull();
         assertThat(result.getStatus()).isNull();
+        assertThat(result.getUserId()).isNull();
+        assertThat(result.getReference()).isNull();
     }
 
     @Test

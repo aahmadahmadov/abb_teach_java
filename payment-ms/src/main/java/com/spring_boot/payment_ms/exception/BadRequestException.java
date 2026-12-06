@@ -8,7 +8,7 @@ public class BadRequestException extends BaseException {
         super(errorCode, args);
     }
 
-    public BadRequestException(String remoteMessage) {
-        super(ErrorCode.ACCOUNT_REQUEST_REJECTED, remoteMessage);
+    public BadRequestException(ErrorCode errorCode, String remoteMessage) {
+        super(errorCode, remoteMessage);
     }
 }

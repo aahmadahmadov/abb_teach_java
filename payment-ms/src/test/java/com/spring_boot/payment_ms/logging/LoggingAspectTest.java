@@ -19,6 +19,7 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 
 import static com.spring_boot.payment_ms.TestData.ACCOUNT_NUMBER;
+import static com.spring_boot.payment_ms.TestData.REMOTE_MESSAGE;
 import static com.spring_boot.payment_ms.TestData.TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -74,7 +75,7 @@ class LoggingAspectTest {
 
         aspect.logAround(joinPoint(PaymentController.class));
 
-        assertThat(messages().get(0)).contains(ACCOUNT_NUMBER, "***").doesNotContain(TOKEN);
+        assertThat(messages().get(0)).contains(ACCOUNT_NUMBER, LoggingAspect.MASK).doesNotContain(TOKEN);
     }
 
     @Test
@@ -90,13 +91,13 @@ class LoggingAspectTest {
     void logAround_baseExceptionThrown_logsClassAndCodeWithoutMessage() throws Throwable {
         logger.setLevel(Level.INFO);
         ProceedingJoinPoint pjp = joinPoint(PaymentController.class);
-        when(pjp.proceed()).thenThrow(new BadRequestException(ACCOUNT_NUMBER));
+        when(pjp.proceed()).thenThrow(new BadRequestException(ErrorCode.ACCOUNT_REQUEST_REJECTED, REMOTE_MESSAGE));
 
         assertThatThrownBy(() -> aspect.logAround(pjp)).isInstanceOf(BadRequestException.class);
 
         assertThat(messages().get(1)).startsWith("<x- PaymentController.create")
                 .endsWith("BadRequestException " + ErrorCode.ACCOUNT_REQUEST_REJECTED.getCode())
-                .doesNotContain(ACCOUNT_NUMBER);
+                .doesNotContain(REMOTE_MESSAGE);
     }
 
     @Test

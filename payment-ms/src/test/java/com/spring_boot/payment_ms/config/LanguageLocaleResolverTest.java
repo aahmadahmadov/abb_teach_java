@@ -72,7 +72,7 @@ class LanguageLocaleResolverTest {
     }
 
     @Test
-    void setLocale_doesNothing() {
+    void setLocale_anyLocale_doesNothing() {
         MockHttpServletRequest request = new MockHttpServletRequest();
 
         resolver.setLocale(request, null, EN);

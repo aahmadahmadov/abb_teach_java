@@ -6,16 +6,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.function.Function;
 
-@Schema(description = "api.schema.cursorPage")
+@Schema(description = "api.schema.cursorPageResponse")
 public record CursorPageResponse<T>(
 
-        @Schema(description = "api.schema.cursorPage.content")
+        @Schema(description = "api.schema.cursorPageResponse.content")
         List<T> content,
 
-        @Schema(description = "api.schema.cursorPage.nextCursor", example = "MTQ")
+        @Schema(description = "api.schema.cursorPageResponse.nextCursor", example = "MTQ")
         String nextCursor,
 
-        @Schema(description = "api.schema.cursorPage.hasNext", example = "true")
+        @Schema(description = "api.schema.cursorPageResponse.hasNext", example = "true")
         boolean hasNext
 ) {
 

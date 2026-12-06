@@ -73,7 +73,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContextHolder.getContext().setAuthentication(
                     new UsernamePasswordAuthenticationToken(authUser, null, authorities));
 
-            MDC.put(USER_ID, String.valueOf(authUser.id()));
+            MDC.put(USER_ID, authUser.id() != null ? String.valueOf(authUser.id()) : authUser.email());
         } catch (ExpiredJwtException e) {
             fail(request, response, new UnauthorizedException(ErrorCode.TOKEN_EXPIRED));
             return;

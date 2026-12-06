@@ -26,6 +26,7 @@ class LoggingAspectTest {
 
     private static final String EMAIL = "aysel@bank.az";
     private static final String PASSWORD = "Test1234";
+    private static final String TOKEN = "Bearer test-token";
     private static final String RESULT = "result";
 
     private final LoggingAspect aspect = new LoggingAspect();
@@ -59,14 +60,14 @@ class LoggingAspectTest {
     }
 
     @Test
-    void logAround_debugEnabled_logsArgsWithMaskedPassword() throws Throwable {
+    void logAround_debugEnabled_logsArgsWithMaskedPasswordAndAuthorization() throws Throwable {
         logger.setLevel(Level.DEBUG);
         ProceedingJoinPoint pjp = joinPoint(AuthController.class);
 
         aspect.logAround(pjp);
 
         String entry = appender.list.get(0).getFormattedMessage();
-        assertThat(entry).contains(EMAIL, LoggingAspect.MASK).doesNotContain(PASSWORD);
+        assertThat(entry).contains(EMAIL, LoggingAspect.MASK).doesNotContain(PASSWORD, TOKEN);
     }
 
     @Test
@@ -105,11 +106,11 @@ class LoggingAspectTest {
         when(signature.getDeclaringType()).thenReturn(type);
         when(signature.getDeclaringTypeName()).thenReturn(type.getName());
         when(signature.getName()).thenReturn("login");
-        when(signature.getParameterNames()).thenReturn(new String[]{"email", "password"});
+        when(signature.getParameterNames()).thenReturn(new String[]{"email", "password", "authorization"});
 
         ProceedingJoinPoint pjp = mock(ProceedingJoinPoint.class);
         when(pjp.getSignature()).thenReturn(signature);
-        when(pjp.getArgs()).thenReturn(new Object[]{EMAIL, PASSWORD});
+        when(pjp.getArgs()).thenReturn(new Object[]{EMAIL, PASSWORD, TOKEN});
         return pjp;
     }
 

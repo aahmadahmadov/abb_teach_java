@@ -1,0 +1,98 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-1
+      author: Ahmad Ahmadov
+      changes:
+        - addColumn:
+            tableName: payments
+            columns:
+              - column:
+                  name: user_id
+                  type: BIGINT
+              - column:
+                  name: reference
+                  type: UUID
+
+  - changeSet:
+      id: 002-2
+      author: Ahmad Ahmadov
+      context: dev
+      changes:
+        - sql:
+            sql: >-
+              UPDATE payments SET user_id = CASE
+              WHEN account_id IN (1, 2) THEN 2
+              WHEN account_id IN (3, 4) THEN 3
+              WHEN account_id IN (5, 6) THEN 4
+              WHEN account_id = 7 THEN 5
+              WHEN account_id = 8 THEN 1
+              END
+              WHERE user_id IS NULL
+        - sql:
+            sql: UPDATE payments SET reference = gen_random_uuid() WHERE reference IS NULL
+      rollback:
+        - sql:
+            sql: UPDATE payments SET user_id = NULL, reference = NULL
+
+  - changeSet:
+      id: 002-3
+      author: Ahmad Ahmadov
+      preConditions:
+        - onFail: HALT
+        - onFailMessage: Some payments still have user_id or reference NULL (the backfill in 002-2 runs only in the dev context). Backfill user_id with the owner of the payment's account and reference with gen_random_uuid() for those payments before running this migration.
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM payments WHERE user_id IS NULL OR reference IS NULL
+      changes:
+        - addNotNullConstraint:
+            tableName: payments
+            columnName: user_id
+            columnDataType: BIGINT
+        - addNotNullConstraint:
+            tableName: payments
+            columnName: reference
+            columnDataType: UUID
+
+  - changeSet:
+      id: 002-4
+      author: Ahmad Ahmadov
+      changes:
+        - addUniqueConstraint:
+            tableName: payments
+            columnNames: reference
+            constraintName: uk_payments_reference
+        - createIndex:
+            indexName: idx_payments_user_id_account_number_id
+            tableName: payments
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: account_number
+              - column:
+                  name: id
+        - sql:
+            sql: CREATE INDEX idx_payments_pending_created_at ON payments (created_at) WHERE status = 'PENDING'
+      rollback:
+        - sql:
+            sql: DROP INDEX idx_payments_pending_created_at
+        - dropIndex:
+            indexName: idx_payments_user_id_account_number_id
+            tableName: payments
+        - dropUniqueConstraint:
+            tableName: payments
+            constraintName: uk_payments_reference
+
+  - changeSet:
+      id: 002-5
+      author: Ahmad Ahmadov
+      changes:
+        - sql:
+            sql: ALTER TABLE payments DROP CONSTRAINT chk_payments_status
+        - sql:
+            sql: ALTER TABLE payments ADD CONSTRAINT chk_payments_status CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED', 'EXPIRING', 'EXPIRED'))
+      rollback:
+        - sql:
+            sql: ALTER TABLE payments DROP CONSTRAINT chk_payments_status
+        - sql:
+            sql: ALTER TABLE payments ADD CONSTRAINT chk_payments_status CHECK (status IN ('PENDING', 'COMPLETED', 'FAILED'))

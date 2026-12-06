@@ -26,6 +26,13 @@ class UserFeatureTest extends FeatureTestBase {
     }
 
     @Test
+    void me_serviceToken_returnsForbidden() throws Exception {
+        mockMvc.perform(get("/api/users/me").header(HttpHeaders.AUTHORIZATION, serviceToken()))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+    }
+
+    @Test
     void getAll_asUser_returnsForbidden() throws Exception {
         mockMvc.perform(get(USERS_URL).header(HttpHeaders.AUTHORIZATION, login(SeedData.AYSEL_EMAIL)))
                 .andExpect(status().isForbidden())

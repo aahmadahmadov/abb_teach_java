@@ -24,7 +24,7 @@ public class HeaderRelayInterceptor implements RequestInterceptor {
             HttpServletRequest request = attributes.getRequest();
 
             String authorization = request.getHeader(HttpHeaders.AUTHORIZATION);
-            if (authorization != null) {
+            if (authorization != null && !template.headers().containsKey(HttpHeaders.AUTHORIZATION)) {
                 template.header(HttpHeaders.AUTHORIZATION, authorization);
             }
 

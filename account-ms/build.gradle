@@ -54,6 +54,7 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    systemProperty 'spring.liquibase.contexts', 'dev'
     finalizedBy jacocoTestReport
 }
 
@@ -63,4 +64,21 @@ jacocoTestReport {
         xml.required = true
         html.required = true
     }
+}
+
+jacocoTestCoverageVerification {
+    dependsOn test
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.90
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn jacocoTestCoverageVerification
 }

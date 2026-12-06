@@ -9,6 +9,7 @@ import com.spring_boot.payment_ms.dto.response.ErrorResponse;
 import com.spring_boot.payment_ms.entity.Payment;
 import com.spring_boot.payment_ms.enums.Currency;
 import com.spring_boot.payment_ms.enums.ErrorCode;
+import com.spring_boot.payment_ms.idempotency.IdempotencyException;
 import feign.Request;
 import feign.RetryableException;
 import org.junit.jupiter.api.Test;
@@ -90,9 +91,34 @@ class GlobalExceptionHandlerTest {
     @ParameterizedTest
     @MethodSource(LOCALES)
     void handleBase_noRemoteMessage_returnsBundleMessage(Locale locale) {
-        ResponseEntity<ErrorResponse> result = handler.handleBase(new UnauthorizedException(null), request(locale));
+        ResponseEntity<ErrorResponse> result = handler.handleBase(new UnauthorizedException(ErrorCode.ACCOUNT_UNAUTHORIZED, (String) null), request(locale));
 
         assertError(result, ErrorCode.ACCOUNT_UNAUTHORIZED, expected(ErrorCode.ACCOUNT_UNAUTHORIZED, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_tokenInvalid_returnsUnauthorized(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleBase(new UnauthorizedException(ErrorCode.TOKEN_INVALID), request(locale));
+
+        assertError(result, ErrorCode.TOKEN_INVALID, expected(ErrorCode.TOKEN_INVALID, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_accessDenied_returnsForbidden(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleBase(new ForbiddenException(ErrorCode.ACCESS_DENIED), request(locale));
+
+        assertError(result, ErrorCode.ACCESS_DENIED, expected(ErrorCode.ACCESS_DENIED, locale));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleBase_idempotencyKeyReused_returnsUnprocessable(Locale locale) {
+        ResponseEntity<ErrorResponse> result = handler.handleBase(new IdempotencyException(ErrorCode.IDEMPOTENCY_KEY_REUSED), request(locale));
+
+        assertError(result, ErrorCode.IDEMPOTENCY_KEY_REUSED, expected(ErrorCode.IDEMPOTENCY_KEY_REUSED, locale));
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT);
     }
 
     @ParameterizedTest
@@ -106,7 +132,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleRetryable_returnsUnreachable(Locale locale) {
+    void handleRetryable_connectionFailed_returnsUnreachable(Locale locale) {
         Request feignRequest = Request.create(Request.HttpMethod.GET, "http://account-ms", Map.of(), null, StandardCharsets.UTF_8, null);
         RetryableException ex = new RetryableException(HttpStatus.SERVICE_UNAVAILABLE.value(), "error-text",
                 Request.HttpMethod.GET, (Long) null, feignRequest);
@@ -118,7 +144,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleMissingParam_returnsParamName(Locale locale) {
+    void handleMissingParam_noAccountNumber_returnsBadRequestWithParamName(Locale locale) {
         MissingServletRequestParameterException ex = new MissingServletRequestParameterException(ACCOUNT_NUMBER_PARAM, "String");
 
         ResponseEntity<ErrorResponse> result = handler.handleMissingParam(ex, request(locale));
@@ -128,7 +154,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleUnsupportedMediaType_returnsUnsupportedMediaType(Locale locale) {
+    void handleUnsupportedMediaType_formBody_returnsUnsupportedMediaType(Locale locale) {
         HttpMediaTypeNotSupportedException ex = new HttpMediaTypeNotSupportedException(MediaType.APPLICATION_FORM_URLENCODED, List.of(MediaType.APPLICATION_JSON));
 
         ResponseEntity<ErrorResponse> result = handler.handleUnsupportedMediaType(ex, request(locale));
@@ -161,7 +187,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleMethodNotSupported_returnsMethod(Locale locale) {
+    void handleMethodNotSupported_deleteMethod_returnsMethodNotAllowedWithMethod(Locale locale) {
         HttpRequestMethodNotSupportedException ex = new HttpRequestMethodNotSupportedException(HttpMethod.DELETE.name());
 
         ResponseEntity<ErrorResponse> result = handler.handleMethodNotSupported(ex, request(locale));
@@ -171,7 +197,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleNoResource_returnsUrl(Locale locale) {
+    void handleNoResource_unknownUrl_returnsNotFoundWithUrl(Locale locale) {
         NoResourceFoundException ex = new NoResourceFoundException(HttpMethod.GET, PATH, "api/unknown");
 
         ResponseEntity<ErrorResponse> result = handler.handleNoResource(ex, request(locale));
@@ -181,7 +207,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleIntegrity_returnsConflict(Locale locale) {
+    void handleIntegrity_dataIntegrityViolation_returnsConflict(Locale locale) {
         ResponseEntity<ErrorResponse> result = handler.handleIntegrity(new DataIntegrityViolationException("error-text"), request(locale));
 
         assertError(result, ErrorCode.DATA_INTEGRITY_VIOLATION, expected(ErrorCode.DATA_INTEGRITY_VIOLATION, locale));
@@ -189,7 +215,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleOptimisticLock_returnsConcurrentUpdate(Locale locale) {
+    void handleOptimisticLock_versionConflict_returnsConcurrentUpdate(Locale locale) {
         ObjectOptimisticLockingFailureException ex = new ObjectOptimisticLockingFailureException(Payment.class, PAYMENT_ID);
 
         ResponseEntity<ErrorResponse> result = handler.handleOptimisticLock(ex, request(locale));
@@ -199,7 +225,7 @@ class GlobalExceptionHandlerTest {
 
     @ParameterizedTest
     @MethodSource(LOCALES)
-    void handleOther_returnsInternalError(Locale locale) {
+    void handleOther_unexpectedException_returnsInternalError(Locale locale) {
         ResponseEntity<ErrorResponse> result = handler.handleOther(new IllegalStateException("error-text"), request(locale));
 
         assertError(result, ErrorCode.INTERNAL_ERROR, expected(ErrorCode.INTERNAL_ERROR, locale));

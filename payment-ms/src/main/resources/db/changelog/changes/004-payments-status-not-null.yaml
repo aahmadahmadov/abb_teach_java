@@ -1,0 +1,15 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-1
+      author: Ahmad Ahmadov
+      preConditions:
+        - onFail: HALT
+        - onFailMessage: Some payments have status NULL. Set a status (PENDING, COMPLETED, FAILED, EXPIRING or EXPIRED) for those payments before running this migration.
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT COUNT(*) FROM payments WHERE status IS NULL
+      changes:
+        - addNotNullConstraint:
+            tableName: payments
+            columnName: status
+            columnDataType: VARCHAR(20)

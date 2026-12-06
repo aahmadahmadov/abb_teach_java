@@ -47,6 +47,19 @@ class AccountRepositoryTest {
     }
 
     @Test
+    void findWithLockByAccountNumber_seedAccount_returnsAccount() {
+        Account account = accountRepository.findWithLockByAccountNumber(SeedData.AYSEL_USD_ACCOUNT).orElseThrow();
+
+        assertThat(account.getCurrency()).isEqualTo(Currency.USD);
+        assertThat(account.getUser().getId()).isEqualTo(SeedData.AYSEL_ID);
+    }
+
+    @Test
+    void findWithLockByAccountNumber_unknown_returnsEmpty() {
+        assertThat(accountRepository.findWithLockByAccountNumber(SeedData.UNKNOWN_ACCOUNT)).isEmpty();
+    }
+
+    @Test
     void existsByAccountNumber_knownAndUnknown_returnsTrueAndFalse() {
         assertThat(accountRepository.existsByAccountNumber(SeedData.AYSEL_AZN_ACCOUNT)).isTrue();
         assertThat(accountRepository.existsByAccountNumber(SeedData.UNKNOWN_ACCOUNT)).isFalse();

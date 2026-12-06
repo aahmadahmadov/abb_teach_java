@@ -2,6 +2,8 @@ package com.spring_boot.account_ms.config;
 
 import com.spring_boot.account_ms.dto.response.ErrorResponse;
 import com.spring_boot.account_ms.enums.ErrorCode;
+import com.spring_boot.account_ms.idempotency.IdempotencyAspect;
+import com.spring_boot.account_ms.idempotency.Idempotent;
 import com.spring_boot.account_ms.logging.RequestIdFilter;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -40,6 +42,11 @@ public class OpenApiConfig {
 
     public static final String BEARER_AUTH = "bearerAuth";
 
+    private static final List<ErrorCode> IDEMPOTENCY_ERROR_CODES = List.of(ErrorCode.IDEMPOTENCY_KEY_MISSING, ErrorCode.IDEMPOTENCY_KEY_INVALID,
+            ErrorCode.IDEMPOTENCY_KEY_REUSED, ErrorCode.IDEMPOTENCY_REQUEST_IN_PROGRESS);
+
+    private static final List<ErrorCode> AUTH_ERROR_CODES = List.of(ErrorCode.UNAUTHORIZED, ErrorCode.TOKEN_EXPIRED, ErrorCode.TOKEN_INVALID);
+
     private final MessageSource messageSource;
 
     @Value("${openapi.server-url}")
@@ -73,8 +80,13 @@ public class OpenApiConfig {
                 errorCodes.addAll(List.of(apiErrorCodes.value()));
             }
 
+            if (handlerMethod.hasMethodAnnotation(Idempotent.class)) {
+                addIdempotencyHeader(operation, locale);
+                errorCodes.addAll(IDEMPOTENCY_ERROR_CODES);
+            }
+
             if (!handlerMethod.hasMethodAnnotation(SecurityRequirements.class)) {
-                errorCodes.addAll(List.of(ErrorCode.UNAUTHORIZED, ErrorCode.TOKEN_EXPIRED, ErrorCode.TOKEN_INVALID));
+                errorCodes.addAll(AUTH_ERROR_CODES);
             }
 
             errorCodes.add(ErrorCode.INTERNAL_ERROR);
@@ -96,6 +108,8 @@ public class OpenApiConfig {
             openApi.getInfo()
                     .title(message("api.info.title", locale))
                     .description(message("api.info.description", locale) + "\n\n" + errorCodeTable(locale));
+
+            openApi.getComponents().getSecuritySchemes().get(BEARER_AUTH).setDescription(message("api.security.bearer", locale));
 
             Map<String, Schema> schemas = openApi.getComponents().getSchemas();
 
@@ -166,6 +180,14 @@ public class OpenApiConfig {
                 .name(RequestIdFilter.REQUEST_ID_HEADER)
                 .description(message("api.header.requestId", locale))
                 .schema(new StringSchema().example("test-12345678")));
+    }
+
+    private void addIdempotencyHeader(Operation operation, Locale locale) {
+        operation.addParametersItem(new HeaderParameter()
+                .name(IdempotencyAspect.HEADER)
+                .required(true)
+                .description(message("api.header.idempotencyKey", locale))
+                .schema(new StringSchema().example("3f2b8c1e-7d4a-4e9b-9c55-1a2b3c4d5e6f")));
     }
 
     private void addErrorResponse(Operation operation, ErrorCode errorCode, Locale locale) {

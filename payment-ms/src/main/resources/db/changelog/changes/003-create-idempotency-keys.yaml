@@ -1,0 +1,96 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-1
+      author: Ahmad Ahmadov
+      preConditions:
+        - onFail: MARK_RAN
+        - not:
+            - tableExists:
+                tableName: idempotency_keys
+      changes:
+        - createTable:
+            tableName: idempotency_keys
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_idempotency_keys
+              - column:
+                  name: user_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: idempotency_key
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_path
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: request_hash
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: response_status
+                  type: INTEGER
+              - column:
+                  name: response_body
+                  type: TEXT
+              - column:
+                  name: expires_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: TIMESTAMP
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: TIMESTAMP
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 003-2
+      author: Ahmad Ahmadov
+      changes:
+        - addUniqueConstraint:
+            tableName: idempotency_keys
+            columnNames: user_id, idempotency_key
+            constraintName: uk_idempotency_keys_user_id_key
+        - sql:
+            sql: ALTER TABLE idempotency_keys ADD CONSTRAINT chk_idempotency_keys_status CHECK (status IN ('IN_PROGRESS', 'COMPLETED'))
+        - createIndex:
+            indexName: idx_idempotency_keys_expires_at
+            tableName: idempotency_keys
+            columns:
+              - column:
+                  name: expires_at
+      rollback:
+        - dropIndex:
+            indexName: idx_idempotency_keys_expires_at
+            tableName: idempotency_keys
+        - sql:
+            sql: ALTER TABLE idempotency_keys DROP CONSTRAINT chk_idempotency_keys_status
+        - dropUniqueConstraint:
+            tableName: idempotency_keys
+            constraintName: uk_idempotency_keys_user_id_key

@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-1
+      author: Ahmad Ahmadov
+      preConditions:
+        - onFail: HALT
+        - onFailMessage: Some accounts have currency or status NULL, or some users have role NULL. Backfill accounts.currency, accounts.status and users.role for those rows before running this migration.
+        - sqlCheck:
+            expectedResult: 0
+            sql: SELECT (SELECT COUNT(*) FROM accounts WHERE currency IS NULL OR status IS NULL) + (SELECT COUNT(*) FROM users WHERE role IS NULL)
+      changes:
+        - addNotNullConstraint:
+            tableName: accounts
+            columnName: currency
+            columnDataType: VARCHAR(3)
+        - addNotNullConstraint:
+            tableName: accounts
+            columnName: status
+            columnDataType: VARCHAR(20)
+        - addNotNullConstraint:
+            tableName: users
+            columnName: role
+            columnDataType: VARCHAR(20)

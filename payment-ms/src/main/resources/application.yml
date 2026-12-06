@@ -16,7 +16,7 @@ spring:
       ddl-auto: validate
   liquibase:
     change-log: classpath:db/changelog/db.changelog-master.yaml
-    contexts: ${DB_SEED_CONTEXTS:dev}
+    contexts: ${DB_SEED_CONTEXTS:prod}
   messages:
     basename: i18n/messages,i18n/openapi
     encoding: UTF-8
@@ -41,9 +41,27 @@ payment:
   pagination:
     default-size: 20
     max-size: 100
+  jobs:
+    retry:
+      fixed-delay: 30s
+      retry-after: 30s
+      batch-size: 50
+    expiry:
+      fixed-delay: 1m
+      expire-after: 15m
+      batch-size: 50
+
+idempotency:
+  ttl: 24h
+  cleanup:
+    fixed-delay: 1h
 
 account-service:
   url: ${ACCOUNT_SERVICE_URL}
+
+jwt:
+  secret: ${JWT_SECRET}
+  service-token-expiration: 5m
 
 resilience4j:
   circuitbreaker:
@@ -71,7 +89,7 @@ management:
 logging:
   pattern:
     correlation: ""
-    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}] [%X{requestId:-}]"
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}] [%X{requestId:-}] [user:%X{userId:-anonymous}]"
   level:
     com.spring_boot.payment_ms.client.account.AccountClient: DEBUG
 

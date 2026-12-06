@@ -11,6 +11,8 @@ public interface PaymentMapper {
 
     @Mapping(target = "accountId", ignore = true)
     @Mapping(target = "status", ignore = true)
+    @Mapping(target = "userId", ignore = true)
+    @Mapping(target = "reference", ignore = true)
     Payment toEntity(CreatePaymentRequest request);
 
     PaymentResponse toResponse(Payment payment);

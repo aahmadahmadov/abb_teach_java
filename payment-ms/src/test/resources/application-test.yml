@@ -1,0 +1,5 @@
+jwt:
+  secret: dGVzdC1zZWNyZXQtZm9yLWF1dG9tYXRlZC10ZXN0cy1vbmx5LTEyMzQ1Njc4OTA=
+
+scheduling:
+  enabled: false

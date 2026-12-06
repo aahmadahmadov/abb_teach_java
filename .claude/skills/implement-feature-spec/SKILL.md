@@ -1,37 +1,40 @@
 ---
 name: implement-feature-spec
-description: Orchestration playbook for implementing a task spec from docs/feature/**.md with the project's Java agent team (java-explorer, java-database, java-auth, java-feature, java-debug, java-test, java-code-reviewer). Use when the user says "implement this md", "bu tapsirigi implement et", or points at a docs/feature spec.
+description: Orchestration playbook for implementing a task spec or feature across one or more microservices with the agent team (java-architect, java-explorer, java-database, java-auth, java-feature, java-test, java-debug, java-code-reviewer). Use when the user says "implement this md", "bu tapsirigi implement et", points at a spec under docs/, or asks for any change bigger than a one-file fix.
 ---
 
-# Implement a feature spec with the agent team
+# Implement a feature with the agent team
 
-The main session is the orchestrator. It reads the spec, splits it, hands each part to the right agent, and checks the result. It does not write the feature code itself.
+The main session is the orchestrator. It reads the spec, gets a design doc written, splits the work by agent ownership, checks every result and reports. It does not write feature code itself.
 
 ## Team
 
-| Agent | Use for | Writes code |
-| --- | --- | --- |
-| `java-explorer` | map existing code a part will touch, find conventions and call sites | no |
-| `java-database` | entity, Liquibase changelog, repository, enum converter | yes |
-| `java-auth` | Spring Security, JWT, filters, auth services/controllers, 401/403 handling | yes |
-| `java-feature` | regular controllers, services, DTOs, mappers, validation, ErrorCode + i18n, Swagger, logging tweaks | yes |
-| `java-debug` | compile errors, startup failures, wrong responses: find root cause, apply the minimal fix | yes (fix only) |
-| `java-test` | build, start app, walk the spec checklist with curl/psql/log grep | no (no test files) |
-| `java-code-reviewer` | review the diff against spec + conventions | no |
+| Agent | Use for | Writes |
+|---|---|---|
+| `java-architect` | design doc for a spec: services touched, data, API, error codes, saga/idempotency decisions, test plan, split by agent | `docs/features/<Name>.md` only |
+| `java-explorer` | map existing code a part will touch, conventions, call sites, differences between services | nothing |
+| `java-database` | entities, Liquibase changesets, repositories, repository tests | code + tests |
+| `java-auth` | security config, tokens, filters, URL rules, ownership, service tokens, security tests | code + tests |
+| `java-feature` | controllers, services, DTOs, mappers, validation, ErrorCode + 3 bundles, OpenAPI, Feign clients, jobs, config, Docker, their tests | code + tests |
+| `java-test` | missing test coverage, `./gradlew check`, live e2e with docker compose | tests only |
+| `java-debug` | compile errors, startup failures, failing tests, wrong responses: root cause + minimal fix | fix only |
+| `java-code-reviewer` | review the diff against spec, design doc and skills; money-safety checklist | nothing |
 
 ## Steps
 
-1. **Read the spec fully.** List its numbered parts, required files, exact names (tables, constraints, error codes, bundle keys), the recommended order, and its checklist. Note what is bonus or process-only (branches, PRs, screenshots): skip those unless the user asks, and say so at the end.
-2. **Explore once.** One `java-explorer` run with the list of files/areas the spec touches. Keep its summary; pass relevant parts to later agents instead of re-exploring.
-3. **Plan the split** in the spec's recommended order. Each agent prompt gets: the spec path and the exact section numbers it owns, the files it may create or edit, the names it must use, what other agents already did (file list), and "load the java-project-conventions skill" (plus `spring-security-jwt` for security work). Run independent parts in parallel only when they touch different files.
-4. **Build after each write step.** If `./gradlew compileJava` fails, send the error to `java-debug`.
-5. **Verify.** `java-test` starts the app and walks the spec's checklist. FAILs go to `java-debug` with the failing item.
-6. **Review.** `java-code-reviewer` on the final diff. Fix only findings that break the spec or the conventions, through the agent that owns the file.
-7. **Report** to the user: what was implemented per spec part, checklist PASS/FAIL, what was skipped (bonus, branches/PRs) and why, any manual step left (env vars, screenshots).
+1. **Read the spec fully.** List its parts, exact names (tables, codes, keys), recommended order, acceptance checklist. Bonus items are required. Process-only items (branches, PRs, screenshots) are skipped unless asked; say so at the end.
+2. **Explore once.** One `java-explorer` run over everything the spec touches (in every service involved). Keep the summary and pass the relevant parts on.
+3. **Design doc.** `java-architect` writes `docs/features/<Name>.md`: problem, decisions (with the rejected alternative in one line), per-service changes, data/changesets, API and status codes, ErrorCodes per prefix, saga steps and compensations, idempotency, test plan, agent split, what is deliberately not done. For a small change (one service, no new table, no remote call) skip this step and put the split in the agent prompts. Show the user the decisions when one of them is theirs to make.
+4. **Implement in dependency order**: database -> auth -> feature, per service. Run agents in parallel only when they touch different files (different services are fine). Each prompt contains: the spec and design-doc paths and sections it owns, the files it may change, exact names, what other agents already did, which skills to load (`ms-conventions` always; plus `ms-security`, `ms-inter-service`, `ms-idempotency-saga`, `ms-testing`, `user-facing-messages` as relevant), and "tests for your change are part of the task".
+5. **Build after each step.** `./gradlew check` in each touched service. Any failure goes to `java-debug` with the exact output.
+6. **Shared code stays identical.** If a change touched a shared package (`idempotency/`, `logging/`, `exception/`, security base classes), apply it to every service and `diff` the copies.
+7. **Verify.** `java-test`: coverage gaps, then for cross-service or money flows a live e2e run (`run-and-verify-ms`). FAILs go to `java-debug`.
+8. **Review.** `java-code-reviewer` on the final diff. Fix findings that break the spec, a skill rule, correctness or money safety, through the agent that owns the file; re-run step 5.
+9. **Update the standards** when the work produced a new rule or pattern: the matching skill, the service catalog in `CLAUDE.md`, the service README.
+10. **Report** to the user: per spec part what was done, test counts and coverage, checklist PASS/FAIL, what was skipped and why, manual steps left (env vars, data), known limits.
 
 ## Rules for every agent prompt
 
-- Stay inside the spec. No extra endpoints, options, abstractions or refactors.
-- Hard-coded value sets become enums; repeated names become constants.
-- Junior-level code. Comments only where the spec asks or the why is not obvious, in the owner's ASCII Azerbaijani style.
-- No unit tests. No commits unless the user asks.
+- Stay inside the spec and the design doc. No extra endpoints, options or refactors; architecture standards from the skills are not "extra".
+- Junior-readable code, enums for value sets, constants for repeated names, no comments unless asked.
+- Never print secrets, never delete docker volumes, never commit unless the user asks.

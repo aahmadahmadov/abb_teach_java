@@ -20,6 +20,9 @@ public record AccountResponse(
         BigDecimal balance,
 
         @Schema(description = "api.schema.accountResponse.status", example = "ACTIVE")
-        AccountStatus status
+        AccountStatus status,
+
+        @Schema(description = "api.schema.accountResponse.userId", example = "2")
+        Long userId
 ) {
 }

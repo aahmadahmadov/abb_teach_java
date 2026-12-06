@@ -25,7 +25,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
@@ -237,13 +236,6 @@ class GlobalExceptionHandlerTest {
                 new ObjectOptimisticLockingFailureException(Account.class, 1L), request);
 
         assertError(response, ErrorCode.CONCURRENT_UPDATE);
-    }
-
-    @Test
-    void handleAccessDenied_preAuthorizeFailure_returnsAccessDenied() {
-        ResponseEntity<ErrorResponse> response = handler.handleAccessDenied(new AccessDeniedException(DETAIL), request);
-
-        assertError(response, ErrorCode.ACCESS_DENIED);
     }
 
     private void assertError(ResponseEntity<ErrorResponse> response, ErrorCode errorCode) {

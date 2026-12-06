@@ -11,9 +11,9 @@ docker compose up --build -d
 
 Servis və onun bazası (account-db) birlikdə qalxır. payment-ms-də ödəniş yaratmaq üçün account-ms işləyir vəziyyətdə olmalıdır.
 
-Bütün gizli dəyərlər `.env`-dən oxunur (`.env` git-ə düşmür, `.env.example` isə nümunədir). `JWT_SECRET` üçün: `openssl rand -base64 48`. IDE-dən işə salanda da `application.yml` eyni `.env`-i oxuyur.
+Bütün gizli dəyərlər `.env`-dən oxunur (`.env` git-ə düşmür, `.env.example` isə nümunədir). `JWT_SECRET` üçün: `openssl rand -base64 32` (ən azı 32 bayt, base64), payment-ms-in `.env`-ində də eyni dəyər olmalıdır. IDE-dən işə salanda da `application.yml` eyni `.env`-i oxuyur.
 
-Cədvəllər Liquibase ilə yaranır (`src/main/resources/db/changelog`), Hibernate yalnız yoxlayır (`ddl-auto: validate`). Test datası `db/changelog/data/data.sql`-dədir və yalnız `DB_SEED_CONTEXTS=dev` olanda yüklənir (prod-da boş qoyulur).
+Cədvəllər Liquibase ilə yaranır (`src/main/resources/db/changelog`), Hibernate yalnız yoxlayır (`ddl-auto: validate`). Test datası `db/changelog/data/data.sql`-dədir və yalnız `DB_SEED_CONTEXTS=dev` olanda yüklənir. Dəyişən verilməsə `prod` götürülür və seed işləmir (boş dəyər qoymayın, onda bütün changeset-lər, seed də daxil, işləyir).
 
 Dayandırmaq: `docker compose down` (bazanı da silmək üçün `docker compose down -v`).
 
@@ -61,14 +61,26 @@ Hamısının şifrəsi `Test1234`-dür.
 | POST  | /api/auth/login                         | hamı             | Email + şifrə, cavabda JWT        |
 | GET   | /api/users/me                           | USER, ADMIN      | Token sahibinin məlumatı          |
 | GET   | /api/users?page=0&size=20&sort=email,desc | ADMIN          | Bütün istifadəçilər               |
-| POST  | /api/accounts                           | USER, ADMIN      | Token sahibinə yeni hesab açır    |
+| POST  | /api/accounts                           | USER, ADMIN      | Token sahibinə yeni hesab açır, `Idempotency-Key` header-i tələb olunur |
 | GET   | /api/accounts/my                        | USER, ADMIN      | Token sahibinin hesabları         |
 | GET   | /api/accounts/by-number/{accountNumber} | USER (öz hesabı), ADMIN | Nömrəyə görə hesab         |
-| POST  | /api/accounts/by-number/{accountNumber}/debit | USER (öz hesabı), ADMIN | Balansdan çıxır, body `{"amount": 100.00}` |
+| POST  | /api/accounts/by-number/{accountNumber}/debit | SERVICE (payment-ms) | Balansdan çıxır, body `{"amount": 100.00, "reference": "..."}` |
+| POST  | /api/accounts/by-number/{accountNumber}/reverse | SERVICE (payment-ms) | Debit-i geri qaytarır (kompensasiya), body debit ilə eyni |
 
 `/api/auth/**`, Swagger və `/error` açıqdır: JWT filter bu ünvanlarda işləmir (siyahı bir yerdədir, `SecurityConfig.PUBLIC_PATHS`), ona görə köhnə və ya səhv `Authorization` header-i login-ə mane olmur. `/api/users` (GET, HEAD və s.) yalnız ADMIN üçündür, `/api/users/me` hər daxil olmuş istifadəçiyə açıqdır.
 
-Sahiblik: USER başqasının hesabını istəsə 403 (`ACC-401`) alır, ADMIN-ə hər hesab açıqdır. Debit üçün hesab ACTIVE olmalı (`ACC-402`) və balans kifayət etməlidir (`ACC-403`). Eyni anda iki debit gəlsə `@Version` sayəsində biri 409 (`GEN-108`) alır. payment-ms ödəniş yaradanda bu endpoint-i çağırır.
+Sahiblik: USER başqasının hesabını istəsə 403 (`ACC-401`) alır, ADMIN-ə hər hesab açıqdır.
+
+Debit və reverse yalnız SERVICE rolu üçündür (payment-ms öz service token-i ilə çağırır), USER və ADMIN 403 `AUTH-204` alır. SERVICE token-i istifadəçi endpoint-lərinə (`/api/**`) girə bilmir.
+
+Debit `reference` ilə idempotentdir və hər əməliyyat `account_transactions` ledger-inə yazılır (DEBIT, REVERSAL, VOID; `(reference, type)` unikaldır). Hesab sətri əvvəlcə kilidlənir (`PESSIMISTIC_WRITE`), sonra ardıcıllıq belədir:
+1. reference artıq bağlanıbsa (REVERSAL və ya VOID var): 409 `ACC-405`.
+2. Eyni reference ilə DEBIT varsa: eyni hesab və məbləğdirsə balans ikinci dəfə dəyişmir, cari hesab qaytarılır; fərqlidirsə 409 `ACC-404`.
+3. Hesab ACTIVE olmalı (`ACC-402`) və balans kifayət etməlidir (`ACC-403`), sonra balans azalır və DEBIT yazılır.
+
+Reverse: DEBIT varsa pul geri qaytarılır və REVERSAL yazılır; DEBIT yoxdursa VOID yazılır (balans dəyişmir, gec gələn debit 409 `ACC-405` alır); artıq bağlanıbsa heç nə etmir. Status yoxlanmır: pul həmişə geri qayıdır.
+
+Idempotency (`POST /api/accounts`): eyni `Idempotency-Key` + eyni body ikinci hesab açmır, ilk cavab qaytarılır (header `Idempotent-Replayed: true`). Açar yoxdursa 400 `GEN-112`, formatı yanlışdırsa 400 `GEN-113`, başqa body ilə 422 `GEN-114`, ilk sorğu hələ gedirsə 409 `GEN-115`. Açarlar `idempotency_keys` cədvəlində 24 saat saxlanır, `IdempotencyCleanupJob` köhnələri silir.
 
 `/api/users` səhifələnməsi Spring Data `Pageable`-dır: `size` default 20, 100-dən böyük dəyər 100-ə endirilir (hər ikisi yalnız `application.yml`-də, `spring.data.web.pageable`), `sort` yalnız `id` və `email` sahələrinə icazə verir: siyahı controller-də `@AllowedSortFields({"id", "email"})` ilə yazılıb, başqa sahə 400 `GEN-100` və `errors.sort` qaytarır.
 
@@ -92,6 +104,10 @@ Sahiblik: USER başqasının hesabını istəsə 403 (`ACC-401`) alır, ADMIN-ə
 | GEN-107  | 409  | Məlumat mövcud məlumatla ziddiyyət təşkil edir                          |
 | GEN-108  | 409  | Məlumat eyni vaxtda başqa sorğu ilə dəyişdirildi                        |
 | GEN-111  | 415  | Format qəbul edilmir, JSON və `Content-Type: application/json` göndərin |
+| GEN-112  | 400  | `Idempotency-Key` header-i yoxdur                                       |
+| GEN-113  | 400  | `Idempotency-Key` formatı yanlışdır                                     |
+| GEN-114  | 422  | Açar başqa body ilə artıq istifadə olunub                               |
+| GEN-115  | 409  | Bu açarla sorğu hələ icra olunur                                        |
 | AUTH-200 | 401  | Bu əməliyyat üçün sistemə daxil olmalısınız                             |
 | AUTH-201 | 401  | Email və ya şifrə yanlışdır                                             |
 | AUTH-202 | 401  | Sessiyanızın vaxtı bitib, yenidən daxil olun                            |
@@ -103,6 +119,8 @@ Sahiblik: USER başqasının hesabını istəsə 403 (`ACC-401`) alır, ADMIN-ə
 | ACC-401  | 403  | {0} nömrəli hesaba girişiniz yoxdur                                     |
 | ACC-402  | 400  | {0} nömrəli hesab aktiv deyil (status: {1}), debit olmur                |
 | ACC-403  | 400  | {0} hesabında vəsait çatmır: balans {1}, məbləğ {2} (məs. `300.00 USD`) |
+| ACC-404  | 409  | {0} referansı ilə başqa hesabdan və ya başqa məbləğlə debit olub         |
+| ACC-405  | 409  | {0} referanslı əməliyyat ləğv edilib, debit olmur                       |
 
 ## Validasiya
 
@@ -143,12 +161,10 @@ curl -s http://localhost:8081/api/accounts/my -H "Authorization: Bearer $TOKEN"
 # yeni hesab
 curl -s -X POST http://localhost:8081/api/accounts \
   -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $(uuidgen)" \
   -d '{"currency":"USD"}'
 
-# balansdan 100 çıx (cavabda yeni balans)
-curl -s -X POST http://localhost:8081/api/accounts/by-number/AZ0000000000000001/debit \
-  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-  -d '{"amount":100.00}'
+# debit və reverse yalnız SERVICE token-i ilə işləyir (payment-ms çağırır), USER token-i ilə 403 AUTH-204
 
 # səhv hesab nömrəsi -> 400 GEN-100, errors.accountNumber
 curl -s http://localhost:8081/api/accounts/by-number/abc -H "Authorization: Bearer $TOKEN"
@@ -177,17 +193,6 @@ docker run --rm -u $(id -u):$(getent group docker | cut -d: -f3) \
   -v "$PWD":/app -w /app gradle:9.8-jdk26 gradle test jacocoTestReport --no-daemon
 ```
 
-JDK 26 varsa sadəcə `./gradlew test jacocoTestReport`. Coverage hesabatı: `build/reports/jacoco/test/html/index.html`.
+JDK 26 varsa sadəcə `./gradlew check`. Coverage hesabatı: `build/reports/jacoco/test/html/index.html`.
 
-Son nəticə: 170 test (122 unit, 9 inteqrasiya, 39 feature), hamısı keçir. Ümumi coverage: sətir 98%, branch 96%.
-
-| Paket | Sətir | Branch |
-|-------|-------|--------|
-| service | 100% | 100% |
-| security/jwt | 100% | 100% |
-| mapper | 100% | 100% |
-| validation | 100% | 100% |
-| exception | 98% | 100% |
-| config | 100% | 92% |
-| logging | 95% | 94% |
-| controller, security, entity, enums, dto/request | 100% | - |
+`./gradlew check` testləri və JaCoCo yoxlamasını (sətir coverage >= 90%) işlədir. Son nəticə: 224 test, hamısı keçir, sətir coverage 98.4%.

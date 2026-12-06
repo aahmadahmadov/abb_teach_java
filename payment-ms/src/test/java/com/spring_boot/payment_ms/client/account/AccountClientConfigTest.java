@@ -11,17 +11,17 @@ class AccountClientConfigTest {
     private final AccountClientConfig config = new AccountClientConfig();
 
     @Test
-    void headerRelayInterceptor_returnsHeaderRelayInterceptor() {
+    void headerRelayInterceptor_default_returnsHeaderRelayInterceptor() {
         assertThat(config.headerRelayInterceptor()).isInstanceOf(HeaderRelayInterceptor.class);
     }
 
     @Test
-    void accountErrorDecoder_returnsAccountErrorDecoder() {
+    void accountErrorDecoder_default_returnsAccountErrorDecoder() {
         assertThat(config.accountErrorDecoder()).isInstanceOf(AccountErrorDecoder.class);
     }
 
     @Test
-    void feignLoggerLevel_returnsBasic() {
+    void feignLoggerLevel_default_returnsBasic() {
         assertThat(config.feignLoggerLevel()).isEqualTo(Logger.Level.BASIC);
     }
 }

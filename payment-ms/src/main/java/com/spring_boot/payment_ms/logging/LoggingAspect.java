@@ -17,7 +17,9 @@ import java.util.Set;
 @Component
 public class LoggingAspect {
 
-    private static final Set<String> SECRET_PARAMS = Set.of("password", "accessToken");
+    public static final String MASK = "***";
+
+    private static final Set<String> SECRET_PARAMS = Set.of("password", "accessToken", "authorization");
 
     @Pointcut("within(com.spring_boot.payment_ms.controller..*)")
     public void controllerLayer() {
@@ -74,7 +76,7 @@ public class LoggingAspect {
 
         for (int i = 0; i < args.length; i++) {
             if (names != null && SECRET_PARAMS.contains(names[i])) {
-                args[i] = "***";
+                args[i] = MASK;
             }
         }
 

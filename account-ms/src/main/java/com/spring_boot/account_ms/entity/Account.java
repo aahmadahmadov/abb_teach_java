@@ -27,14 +27,14 @@ public class Account extends BaseEntity {
     private String accountNumber;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "currency", length = 3)
+    @Column(name = "currency", nullable = false, length = 3)
     private Currency currency;
 
     @Column(name = "balance", nullable = false, precision = 19, scale = 2)
     private BigDecimal balance = BigDecimal.ZERO;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", length = 20)
+    @Column(name = "status", nullable = false, length = 20)
     private AccountStatus status;
 
     @ManyToOne(fetch = FetchType.LAZY)

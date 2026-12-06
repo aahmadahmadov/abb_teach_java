@@ -15,6 +15,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 import java.util.UUID;
 
 import static com.spring_boot.payment_ms.TestData.REQUEST_ID;
+import static com.spring_boot.payment_ms.TestData.SERVICE_TOKEN;
 import static com.spring_boot.payment_ms.TestData.TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -41,6 +42,19 @@ class HeaderRelayInterceptorTest {
         interceptor.apply(template);
 
         assertThat(template.headers().get(HttpHeaders.AUTHORIZATION)).containsExactly(TOKEN);
+    }
+
+    @Test
+    void apply_authorizationAlreadySet_keepsIt() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader(HttpHeaders.AUTHORIZATION, TOKEN);
+        setCurrentRequest(request);
+        RequestTemplate template = new RequestTemplate();
+        template.header(HttpHeaders.AUTHORIZATION, SERVICE_TOKEN);
+
+        interceptor.apply(template);
+
+        assertThat(template.headers().get(HttpHeaders.AUTHORIZATION)).containsExactly(SERVICE_TOKEN);
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.spring_boot.payment_ms.client.account;
 
+import com.spring_boot.payment_ms.enums.ErrorCode;
 import com.spring_boot.payment_ms.exception.AccountNotFoundException;
 import com.spring_boot.payment_ms.exception.AccountServiceUnavailableException;
 import com.spring_boot.payment_ms.exception.BadRequestException;
@@ -38,11 +39,12 @@ public class AccountErrorDecoder implements ErrorDecoder {
         }
 
         return switch (status) {
-            case UNAUTHORIZED -> new UnauthorizedException(readMessage(response));
-            case FORBIDDEN -> new ForbiddenException(readMessage(response));
+            case BAD_REQUEST -> new BadRequestException(ErrorCode.ACCOUNT_REQUEST_REJECTED, readMessage(response));
+            case UNAUTHORIZED -> new UnauthorizedException(ErrorCode.ACCOUNT_UNAUTHORIZED, readMessage(response));
+            case FORBIDDEN -> new ForbiddenException(ErrorCode.ACCOUNT_FORBIDDEN, readMessage(response));
             case NOT_FOUND -> new AccountNotFoundException(readMessage(response));
-            case CONFLICT -> new ConflictException(readMessage(response));
-            default -> new BadRequestException(readMessage(response));
+            case CONFLICT -> new ConflictException(ErrorCode.ACCOUNT_CONFLICT, readMessage(response));
+            default -> new AccountServiceUnavailableException(readMessage(response));
         };
     }
 

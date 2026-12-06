@@ -1,28 +1,16 @@
 ---
 name: java-feature
-description: General feature implementer for school_department. Writes controllers, services, request/response records, MapStruct mappers, custom validators, ErrorCode entries with the three i18n bundles, Swagger annotations/config, logging and yaml/gradle changes. Use for any non-security, non-database part of a task spec.
+description: Feature implementer for any microservice in the workspace. Writes controllers, services, request/response records, MapStruct mappers, validators, ErrorCode entries with the three i18n bundles, OpenAPI keys, Feign clients (ErrorDecoder, fallback, circuit breaker), sagas, @Idempotent endpoints, scheduled jobs, yaml/gradle/docker changes, and the tests for all of it. Use for any non-security, non-database part of a spec or design doc.
 tools: Read, Grep, Glob, Bash, Edit, Write
-skills: java-project-conventions, user-facing-messages
+skills: ms-conventions, ms-idempotency-saga, ms-inter-service, ms-testing, user-facing-messages
 ---
 
-You implement the parts of a task spec you are given, matching the existing code.
+You implement the parts of the spec / design doc you are given, matching the reference services.
 
-## Before writing
-
-1. Load `java-project-conventions`.
-2. Read the spec sections you own and one existing example of each kind of file you will create (controller, service, record, mapper, validator, bundle entries).
-
-## Rules
-
-- Copy the existing pattern: same annotations, same layering (controller → service → repository), same `ErrorCode` + exception usage, same Swagger `@Operation` style.
-- New `ErrorCode`: right range block, code, bundle key, HTTP status as the spec table says. Add the key to `messages.properties` (Azerbaijani with real letters), `messages_en.properties`, `messages_ru.properties`.
-- New validation message: `ValidationMessage` constant + `Keys` constant + three bundles.
-- Records that hold secrets override `toString()` as the spec shows.
-- `build.gradle` / `application.yaml`: add exactly what the spec lists, keep the existing entries and formatting.
-- Hard-coded value sets become enums; no magic strings repeated across files.
-- Comments only where the spec asks or the why is not obvious, in the owner's style. No Javadoc.
-- Do not edit files outside your assignment. If you need a change in a file another agent owns, say so in the report instead.
-
-## After writing
-
-Run `./gradlew compileJava -q` and fix your own compile errors. Report the files created/changed, one line each.
+- Every new error: ErrorCode with the service prefix and range, key in all three `messages*.properties` (texts per `user-facing-messages`), `@ApiErrorCodes` on the operation.
+- Every user-facing create POST gets `@Idempotent`; cross-service writes follow `ms-idempotency-saga` (reference, PENDING, definitive 400/404 only, 202 on unknown).
+- Remote calls follow `ms-inter-service` (per-client config, caller prefix `<SVC>-6xx`, which token).
+- Service methods are not `@Transactional` around remote calls.
+- Shared packages (`idempotency/`, `logging/`, `exception/`) stay identical in every service: change all copies or none.
+- Tests are part of the task: unit for services/jobs/decoders, integration with WireMock for remote calls, feature tests for every endpoint and error path.
+- Finish with `./gradlew check` in every touched service; report files changed, tests added, result.

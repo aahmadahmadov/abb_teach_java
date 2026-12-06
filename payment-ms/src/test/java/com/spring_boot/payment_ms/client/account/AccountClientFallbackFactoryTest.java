@@ -14,13 +14,17 @@ import org.springframework.http.HttpStatus;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.UUID;
 
 import static com.spring_boot.payment_ms.TestData.ACCOUNT_NUMBER;
 import static com.spring_boot.payment_ms.TestData.AMOUNT;
 import static com.spring_boot.payment_ms.TestData.REMOTE_MESSAGE;
+import static com.spring_boot.payment_ms.TestData.SERVICE_TOKEN;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AccountClientFallbackFactoryTest {
+
+    private static final DebitRequest DEBIT_REQUEST = new DebitRequest(AMOUNT, UUID.randomUUID().toString());
 
     private final AccountClientFallbackFactory factory = new AccountClientFallbackFactory();
 
@@ -35,11 +39,20 @@ class AccountClientFallbackFactoryTest {
 
     @Test
     void create_debitRejected_rethrowsSameException() {
-        BadRequestException cause = new BadRequestException(REMOTE_MESSAGE);
+        BadRequestException cause = new BadRequestException(ErrorCode.ACCOUNT_REQUEST_REJECTED, REMOTE_MESSAGE);
 
         AccountClient fallback = factory.create(cause);
 
-        assertThatThrownBy(() -> fallback.debit(ACCOUNT_NUMBER, new DebitRequest(AMOUNT))).isSameAs(cause);
+        assertThatThrownBy(() -> fallback.debit(SERVICE_TOKEN, ACCOUNT_NUMBER, DEBIT_REQUEST)).isSameAs(cause);
+    }
+
+    @Test
+    void create_reverseFailed_rethrowsSameException() {
+        AccountServiceUnavailableException cause = new AccountServiceUnavailableException(REMOTE_MESSAGE);
+
+        AccountClient fallback = factory.create(cause);
+
+        assertThatThrownBy(() -> fallback.reverse(SERVICE_TOKEN, ACCOUNT_NUMBER, DEBIT_REQUEST)).isSameAs(cause);
     }
 
     @Test
@@ -61,7 +74,7 @@ class AccountClientFallbackFactoryTest {
 
         AccountClient fallback = factory.create(cause);
 
-        assertThatThrownBy(() -> fallback.debit(ACCOUNT_NUMBER, new DebitRequest(AMOUNT)))
+        assertThatThrownBy(() -> fallback.debit(SERVICE_TOKEN, ACCOUNT_NUMBER, DEBIT_REQUEST))
                 .isInstanceOf(AccountServiceUnavailableException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ACCOUNT_SERVICE_UNREACHABLE);
@@ -71,7 +84,7 @@ class AccountClientFallbackFactoryTest {
     void create_otherError_throwsServiceError() {
         AccountClient fallback = factory.create(new IllegalStateException("connection-error"));
 
-        assertThatThrownBy(() -> fallback.getByAccountNumber(ACCOUNT_NUMBER))
+        assertThatThrownBy(() -> fallback.reverse(SERVICE_TOKEN, ACCOUNT_NUMBER, DEBIT_REQUEST))
                 .isInstanceOf(AccountServiceUnavailableException.class)
                 .extracting("errorCode")
                 .isEqualTo(ErrorCode.ACCOUNT_SERVICE_ERROR);

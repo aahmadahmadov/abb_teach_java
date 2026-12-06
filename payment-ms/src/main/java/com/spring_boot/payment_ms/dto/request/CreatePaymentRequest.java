@@ -12,25 +12,25 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
-@Schema(description = "api.schema.createPayment")
+@Schema(description = "api.schema.createPaymentRequest")
 public record CreatePaymentRequest(
 
-        @Schema(description = "api.schema.createPayment.accountNumber", example = "AZ0000000000000001")
+        @Schema(description = "api.schema.createPaymentRequest.accountNumber", example = "AZ0000000000000001")
         @NotBlank(message = ValidationMessage.Keys.REQUIRED)
         @AzAccountNumber
         String accountNumber,
 
-        @Schema(description = "api.schema.createPayment.amount", example = "25.50")
+        @Schema(description = "api.schema.createPaymentRequest.amount", example = "25.50")
         @NotNull(message = ValidationMessage.Keys.REQUIRED)
         @DecimalMin(value = "0.01", message = ValidationMessage.Keys.MIN)
         @Digits(integer = 17, fraction = 2, message = ValidationMessage.Keys.DIGITS)
         BigDecimal amount,
 
-        @Schema(description = "api.schema.createPayment.currency", example = "AZN")
+        @Schema(description = "api.schema.createPaymentRequest.currency", example = "AZN")
         @NotNull(message = ValidationMessage.Keys.REQUIRED)
         Currency currency,
 
-        @Schema(description = "api.schema.createPayment.description", example = "Mobil operator")
+        @Schema(description = "api.schema.createPaymentRequest.description", example = "Mobil operator")
         @Size(max = 255, message = ValidationMessage.Keys.SIZE_MAX)
         String description
 ) {

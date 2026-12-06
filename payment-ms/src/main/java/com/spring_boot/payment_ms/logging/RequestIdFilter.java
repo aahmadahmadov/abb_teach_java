@@ -26,8 +26,7 @@ public class RequestIdFilter extends OncePerRequestFilter {
     private static final Pattern VALID_REQUEST_ID = Pattern.compile("^[A-Za-z0-9-]{8,64}$");
 
     @Override
-    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-                                    FilterChain filterChain) throws ServletException, IOException {
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
 
         String requestId = request.getHeader(REQUEST_ID_HEADER);
 
@@ -39,12 +38,9 @@ public class RequestIdFilter extends OncePerRequestFilter {
         response.setHeader(REQUEST_ID_HEADER, requestId);
 
         try {
-
             filterChain.doFilter(request, response);
             log.info("{} {} -> {}", request.getMethod(), request.getRequestURI(), response.getStatus());
-
         } finally {
-
             MDC.remove(REQUEST_ID);
         }
     }

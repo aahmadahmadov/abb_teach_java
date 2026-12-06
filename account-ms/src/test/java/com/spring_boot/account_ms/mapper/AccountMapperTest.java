@@ -29,6 +29,7 @@ class AccountMapperTest {
         assertThat(result.currency()).isEqualTo(account.getCurrency());
         assertThat(result.balance()).isEqualByComparingTo(BALANCE);
         assertThat(result.status()).isEqualTo(AccountStatus.BLOCKED);
+        assertThat(result.userId()).isEqualTo(OWNER_ID);
     }
 
     @Test

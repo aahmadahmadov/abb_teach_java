@@ -19,6 +19,10 @@ public enum ErrorCode {
     DATA_INTEGRITY_VIOLATION("GEN-107", "error.data.integrity", HttpStatus.CONFLICT),
     CONCURRENT_UPDATE("GEN-108", "error.data.concurrentUpdate", HttpStatus.CONFLICT),
     UNSUPPORTED_MEDIA_TYPE("GEN-111", "error.request.unsupportedMediaType", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
+    IDEMPOTENCY_KEY_MISSING("GEN-112", "error.idempotency.keyMissing", HttpStatus.BAD_REQUEST),
+    IDEMPOTENCY_KEY_INVALID("GEN-113", "error.idempotency.keyInvalid", HttpStatus.BAD_REQUEST),
+    IDEMPOTENCY_KEY_REUSED("GEN-114", "error.idempotency.keyReused", HttpStatus.UNPROCESSABLE_CONTENT),
+    IDEMPOTENCY_REQUEST_IN_PROGRESS("GEN-115", "error.idempotency.inProgress", HttpStatus.CONFLICT),
 
     // ===== Auth: 200-299 =====
     UNAUTHORIZED("AUTH-200", "error.auth.unauthorized", HttpStatus.UNAUTHORIZED),
@@ -35,7 +39,9 @@ public enum ErrorCode {
     ACCOUNT_NOT_FOUND("ACC-400", "error.account.notFound", HttpStatus.NOT_FOUND),
     ACCOUNT_ACCESS_DENIED("ACC-401", "error.account.accessDenied", HttpStatus.FORBIDDEN),
     ACCOUNT_NOT_ACTIVE("ACC-402", "error.account.notActive", HttpStatus.BAD_REQUEST),
-    INSUFFICIENT_BALANCE("ACC-403", "error.account.insufficientBalance", HttpStatus.BAD_REQUEST);
+    INSUFFICIENT_BALANCE("ACC-403", "error.account.insufficientBalance", HttpStatus.BAD_REQUEST),
+    DEBIT_REFERENCE_CONFLICT("ACC-404", "error.account.debitReferenceConflict", HttpStatus.CONFLICT),
+    DEBIT_REFERENCE_CLOSED("ACC-405", "error.account.debitReferenceClosed", HttpStatus.CONFLICT);
 
     private final String code;
     private final String messageKey;

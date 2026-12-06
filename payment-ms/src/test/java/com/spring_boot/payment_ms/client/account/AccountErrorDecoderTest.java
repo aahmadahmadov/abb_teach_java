@@ -91,11 +91,11 @@ class AccountErrorDecoderTest {
     }
 
     @Test
-    void decode_otherClientError_returnsBadRequestWithRemoteMessage() {
+    void decode_otherClientError_returnsServiceUnavailableWithRemoteMessage() {
         Exception result = decoder.decode(METHOD_KEY, response(HttpStatus.UNPROCESSABLE_CONTENT.value(), MESSAGE_BODY));
 
-        assertThat(result).isInstanceOf(BadRequestException.class);
-        assertErrorCode(result, ErrorCode.ACCOUNT_REQUEST_REJECTED);
+        assertThat(result).isInstanceOf(AccountServiceUnavailableException.class);
+        assertErrorCode(result, ErrorCode.ACCOUNT_SERVICE_ERROR);
         assertRemoteMessage(result, REMOTE_MESSAGE);
     }
 
