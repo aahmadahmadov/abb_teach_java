@@ -58,6 +58,7 @@ resilience4j:
           - com.spring_boot.payment_ms.exception.UnauthorizedException
           - com.spring_boot.payment_ms.exception.ForbiddenException
           - com.spring_boot.payment_ms.exception.AccountNotFoundException
+          - com.spring_boot.payment_ms.exception.ConflictException
 
 openapi:
   server-url: http://localhost:8082
@@ -72,7 +73,7 @@ logging:
     correlation: ""
     level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}] [%X{requestId:-}]"
   level:
-    com.spring_boot.payment_ms.client.AccountClient: DEBUG
+    com.spring_boot.payment_ms.client.account.AccountClient: DEBUG
 
 springdoc:
   override-with-generic-response: false

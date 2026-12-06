@@ -1,12 +1,12 @@
-package com.spring_boot.payment_ms.client;
+package com.spring_boot.payment_ms.client.common;
 
+import com.spring_boot.payment_ms.config.LanguageLocaleResolver;
 import com.spring_boot.payment_ms.logging.RequestIdFilter;
-import feign.Logger;
-import feign.RequestInterceptor;
 import feign.RequestTemplate;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -18,22 +18,21 @@ import static com.spring_boot.payment_ms.TestData.REQUEST_ID;
 import static com.spring_boot.payment_ms.TestData.TOKEN;
 import static org.assertj.core.api.Assertions.assertThat;
 
-class AccountClientConfigTest {
+class HeaderRelayInterceptorTest {
 
-    private static final String LANGUAGE = "en";
     private static final String MDC_REQUEST_ID = "mdc-req-0001";
 
-    private final AccountClientConfig config = new AccountClientConfig();
-    private final RequestInterceptor interceptor = config.authRelayInterceptor();
+    private final HeaderRelayInterceptor interceptor = new HeaderRelayInterceptor();
 
     @AfterEach
     void cleanUp() {
         RequestContextHolder.resetRequestAttributes();
+        LocaleContextHolder.resetLocaleContext();
         MDC.clear();
     }
 
     @Test
-    void interceptor_tokenPresent_relaysAuthorization() {
+    void apply_tokenPresent_relaysAuthorization() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.AUTHORIZATION, TOKEN);
         setCurrentRequest(request);
@@ -45,7 +44,7 @@ class AccountClientConfigTest {
     }
 
     @Test
-    void interceptor_tokenMissing_addsNoAuthorization() {
+    void apply_tokenMissing_addsNoAuthorization() {
         setCurrentRequest(new MockHttpServletRequest());
         RequestTemplate template = new RequestTemplate();
 
@@ -55,29 +54,17 @@ class AccountClientConfigTest {
     }
 
     @Test
-    void interceptor_acceptLanguagePresent_relaysIt() {
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        request.addHeader(HttpHeaders.ACCEPT_LANGUAGE, LANGUAGE);
-        setCurrentRequest(request);
+    void apply_localeFromRequest_sendsItsLanguage() {
+        LocaleContextHolder.setLocale(LanguageLocaleResolver.EN);
         RequestTemplate template = new RequestTemplate();
 
         interceptor.apply(template);
 
-        assertThat(template.headers().get(HttpHeaders.ACCEPT_LANGUAGE)).containsExactly(LANGUAGE);
+        assertThat(template.headers().get(HttpHeaders.ACCEPT_LANGUAGE)).containsExactly(LanguageLocaleResolver.EN.getLanguage());
     }
 
     @Test
-    void interceptor_acceptLanguageMissing_addsNoAcceptLanguage() {
-        setCurrentRequest(new MockHttpServletRequest());
-        RequestTemplate template = new RequestTemplate();
-
-        interceptor.apply(template);
-
-        assertThat(template.headers()).doesNotContainKey(HttpHeaders.ACCEPT_LANGUAGE);
-    }
-
-    @Test
-    void interceptor_requestIdInMdc_usesMdcValue() {
+    void apply_requestIdInMdc_usesMdcValue() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(RequestIdFilter.REQUEST_ID_HEADER, REQUEST_ID);
         setCurrentRequest(request);
@@ -90,7 +77,7 @@ class AccountClientConfigTest {
     }
 
     @Test
-    void interceptor_requestIdOnlyInHeader_usesHeaderValue() {
+    void apply_requestIdOnlyInHeader_usesHeaderValue() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(RequestIdFilter.REQUEST_ID_HEADER, REQUEST_ID);
         setCurrentRequest(request);
@@ -102,7 +89,7 @@ class AccountClientConfigTest {
     }
 
     @Test
-    void interceptor_noRequestContext_createsNewRequestId() {
+    void apply_noRequestContext_createsNewRequestId() {
         RequestTemplate template = new RequestTemplate();
 
         interceptor.apply(template);
@@ -110,16 +97,6 @@ class AccountClientConfigTest {
         String requestId = template.headers().get(RequestIdFilter.REQUEST_ID_HEADER).iterator().next();
         assertThat(UUID.fromString(requestId)).isNotNull();
         assertThat(template.headers()).doesNotContainKey(HttpHeaders.AUTHORIZATION);
-    }
-
-    @Test
-    void accountErrorDecoder_returnsAccountErrorDecoder() {
-        assertThat(config.accountErrorDecoder()).isInstanceOf(AccountErrorDecoder.class);
-    }
-
-    @Test
-    void feignLoggerLevel_returnsBasic() {
-        assertThat(config.feignLoggerLevel()).isEqualTo(Logger.Level.BASIC);
     }
 
     private void setCurrentRequest(MockHttpServletRequest request) {

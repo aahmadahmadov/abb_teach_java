@@ -5,7 +5,6 @@ import com.spring_boot.account_ms.dto.response.UserResponse;
 import com.spring_boot.account_ms.entity.User;
 import com.spring_boot.account_ms.enums.ErrorCode;
 import com.spring_boot.account_ms.enums.Role;
-import com.spring_boot.account_ms.exception.BadRequestException;
 import com.spring_boot.account_ms.exception.NotFoundException;
 import com.spring_boot.account_ms.mapper.UserMapper;
 import com.spring_boot.account_ms.repository.UserRepository;
@@ -25,9 +24,6 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -36,7 +32,6 @@ class UserServiceTest {
     private static final Long USER_ID = 2L;
     private static final Long UNKNOWN_ID = 99L;
     private static final String EMAIL = "aysel@bank.az";
-    private static final String FORBIDDEN_SORT_FIELD = "password";
     private static final int PAGE = 0;
     private static final int PAGE_SIZE = 20;
 
@@ -72,8 +67,8 @@ class UserServiceTest {
     }
 
     @Test
-    void getAll_sortByAllowedFields_returnsMappedPage() {
-        Pageable pageable = PageRequest.of(PAGE, PAGE_SIZE, Sort.by("email").and(Sort.by(UserService.SORT_BY_ID)));
+    void getAll_sorted_returnsMappedPage() {
+        Pageable pageable = PageRequest.of(PAGE, PAGE_SIZE, Sort.by("email"));
         User user = TestData.user(USER_ID, EMAIL, Role.USER);
         UserResponse response = userResponse();
         when(userRepository.findAll(pageable)).thenReturn(new PageImpl<>(List.of(user), pageable, 1));
@@ -93,18 +88,6 @@ class UserServiceTest {
         Page<UserResponse> result = userService.getAll(pageable);
 
         assertThat(result.getContent()).isEmpty();
-    }
-
-    @Test
-    void getAll_sortByNotAllowedField_throwsBadRequest() {
-        Pageable pageable = PageRequest.of(PAGE, PAGE_SIZE, Sort.by(FORBIDDEN_SORT_FIELD));
-
-        assertThatThrownBy(() -> userService.getAll(pageable))
-                .isInstanceOf(BadRequestException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.INVALID_SORT_FIELD)
-                .extracting("args")
-                .isEqualTo(new Object[]{FORBIDDEN_SORT_FIELD, UserService.ALLOWED_SORT_FIELDS});
-        verify(userRepository, never()).findAll(any(Pageable.class));
     }
 
     private UserResponse userResponse() {

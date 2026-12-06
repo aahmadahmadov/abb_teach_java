@@ -98,6 +98,17 @@ class JwtAuthenticationFilterTest {
     }
 
     @Test
+    void doFilter_publicPathWithBadToken_skipsFilter() throws Exception {
+        request.setRequestURI("/api/auth/login");
+        request.addHeader(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + "not-a-token");
+
+        filter().doFilter(request, response, chain);
+
+        assertThat(chain.getRequest()).isSameAs(request);
+        verify(resolver, never()).resolveException(any(), any(), any(), any());
+    }
+
+    @Test
     void doFilter_expiredToken_delegatesTokenExpiredAndStopsChain() throws Exception {
         JwtService expiredService = new JwtService(new JwtProperties(TestData.SECRET, EXPIRATION.negated()));
         String token = expiredService.generate(TestData.user(USER_ID, EMAIL, Role.USER));

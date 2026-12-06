@@ -1,8 +1,8 @@
 package com.spring_boot.payment_ms.service;
 
-import com.spring_boot.payment_ms.client.AccountClient;
-import com.spring_boot.payment_ms.client.AccountDto;
-import com.spring_boot.payment_ms.client.DebitRequest;
+import com.spring_boot.payment_ms.client.account.AccountClient;
+import com.spring_boot.payment_ms.client.account.dto.AccountResponse;
+import com.spring_boot.payment_ms.client.account.dto.DebitRequest;
 import com.spring_boot.payment_ms.config.PaginationProperties;
 import com.spring_boot.payment_ms.dto.request.CreatePaymentRequest;
 import com.spring_boot.payment_ms.dto.response.CursorPageResponse;
@@ -12,8 +12,11 @@ import com.spring_boot.payment_ms.enums.AccountStatus;
 import com.spring_boot.payment_ms.enums.ErrorCode;
 import com.spring_boot.payment_ms.enums.PaymentStatus;
 import com.spring_boot.payment_ms.exception.BadRequestException;
+import com.spring_boot.payment_ms.exception.BaseException;
 import com.spring_boot.payment_ms.exception.NotFoundException;
+import com.spring_boot.payment_ms.exception.PaymentOutcomeUnknownException;
 import com.spring_boot.payment_ms.mapper.PaymentMapper;
+import com.spring_boot.payment_ms.pagination.CursorCodec;
 import com.spring_boot.payment_ms.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -21,8 +24,6 @@ import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.List;
 
 @Slf4j
@@ -36,7 +37,7 @@ public class PaymentService {
     private final PaginationProperties paginationProperties;
 
     public PaymentResponse create(CreatePaymentRequest request) {
-        AccountDto account = accountClient.getByAccountNumber(request.accountNumber());
+        AccountResponse account = accountClient.getByAccountNumber(request.accountNumber());
 
         if (account.status() != AccountStatus.ACTIVE) {
             throw new BadRequestException(ErrorCode.ACCOUNT_NOT_ACTIVE, account.accountNumber(), account.status());
@@ -53,18 +54,41 @@ public class PaymentService {
 
         try {
             accountClient.debit(request.accountNumber(), new DebitRequest(request.amount()));
+        } catch (BaseException ex) {
+            if (isDebitNotApplied(ex)) {
+                markFailed(pending);
+                throw ex;
+            }
+            throw outcomeUnknown(pending, ex);
         } catch (RuntimeException ex) {
-            pending.setStatus(PaymentStatus.FAILED);
-            paymentRepository.save(pending);
-            log.warn("Payment failed: id={}, accountNumber={}", pending.getId(), pending.getAccountNumber());
-            throw ex;
+            throw outcomeUnknown(pending, ex);
         }
 
-        pending.setStatus(PaymentStatus.COMPLETED);
-        Payment completed = paymentRepository.save(pending);
-        log.info("Payment completed: id={}, accountNumber={}, amount={}", completed.getId(), completed.getAccountNumber(), completed.getAmount());
+        Payment completed;
+        try {
+            pending.setStatus(PaymentStatus.COMPLETED);
+            completed = paymentRepository.save(pending);
+        } catch (RuntimeException ex) {
+            throw outcomeUnknown(pending, ex);
+        }
+        log.info("Payment completed: id={}", completed.getId());
 
         return paymentMapper.toResponse(completed);
+    }
+
+    private boolean isDebitNotApplied(BaseException ex) {
+        return ex.getStatus().is4xxClientError() || ex.getErrorCode() == ErrorCode.ACCOUNT_CIRCUIT_OPEN;
+    }
+
+    private void markFailed(Payment payment) {
+        payment.setStatus(PaymentStatus.FAILED);
+        paymentRepository.save(payment);
+        log.warn("Payment failed: id={}", payment.getId());
+    }
+
+    private PaymentOutcomeUnknownException outcomeUnknown(Payment payment, RuntimeException cause) {
+        log.error("Payment outcome unknown, left PENDING: id={}, cause={}", payment.getId(), cause.getClass().getSimpleName());
+        return new PaymentOutcomeUnknownException(payment.getId());
     }
 
     @Transactional(readOnly = true)
@@ -77,56 +101,16 @@ public class PaymentService {
 
     @Transactional(readOnly = true)
     public CursorPageResponse<PaymentResponse> getByAccountNumber(String accountNumber, String cursor, Integer size) {
-        int pageSize = pageSize(size);
+        int pageSize = paginationProperties.resolveSize(size);
         Limit limit = Limit.of(pageSize + 1);
 
         List<Payment> payments;
         if (cursor == null) {
             payments = paymentRepository.findByAccountNumberOrderByIdDesc(accountNumber, limit);
         } else {
-            payments = paymentRepository.findByAccountNumberAndIdLessThanOrderByIdDesc(accountNumber, decodeCursor(cursor), limit);
+            payments = paymentRepository.findByAccountNumberAndIdLessThanOrderByIdDesc(accountNumber, CursorCodec.decode(cursor), limit);
         }
 
-        boolean hasNext = payments.size() > pageSize;
-        if (hasNext) {
-            payments = payments.subList(0, pageSize);
-        }
-
-        String nextCursor = null;
-        if (hasNext) {
-            nextCursor = encodeCursor(payments.get(payments.size() - 1).getId());
-        }
-
-        List<PaymentResponse> content = payments.stream().map(paymentMapper::toResponse).toList();
-
-        return new CursorPageResponse<>(content, nextCursor, hasNext);
-    }
-
-    static String encodeCursor(Long id) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(String.valueOf(id).getBytes(StandardCharsets.UTF_8));
-    }
-
-    static Long decodeCursor(String cursor) {
-        Long id;
-
-        try {
-            id = Long.valueOf(new String(Base64.getUrlDecoder().decode(cursor), StandardCharsets.UTF_8));
-        } catch (IllegalArgumentException ex) {
-            throw new BadRequestException(ErrorCode.INVALID_CURSOR);
-        }
-
-        if (id <= 0) {
-            throw new BadRequestException(ErrorCode.INVALID_CURSOR);
-        }
-
-        return id;
-    }
-
-    private int pageSize(Integer size) {
-        if (size == null) {
-            return paginationProperties.defaultSize();
-        }
-
-        return Math.min(size, paginationProperties.maxSize());
+        return CursorPageResponse.of(payments, pageSize, Payment::getId, paymentMapper::toResponse);
     }
 }

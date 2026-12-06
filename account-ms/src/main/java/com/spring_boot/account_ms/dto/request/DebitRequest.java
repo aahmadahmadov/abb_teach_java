@@ -15,6 +15,4 @@ public record DebitRequest(
         @Digits(integer = 17, fraction = 2, message = ValidationMessage.Keys.DIGITS)
         BigDecimal amount
 ) {
-
-    public static final String MIN_AMOUNT = "0.01";
 }

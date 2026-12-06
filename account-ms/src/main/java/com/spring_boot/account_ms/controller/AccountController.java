@@ -36,7 +36,7 @@ public class AccountController {
     private final AccountService accountService;
 
     @Operation(operationId = "createAccount", summary = "api.account.create.summary", description = "api.account.create.description")
-    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST})
+    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNSUPPORTED_MEDIA_TYPE})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public AccountResponse create(@Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
@@ -60,9 +60,9 @@ public class AccountController {
     }
 
     @Operation(operationId = "debitAccount", summary = "api.account.debit.summary", description = "api.account.debit.description")
-    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.ACCOUNT_NOT_ACTIVE,
-            ErrorCode.INSUFFICIENT_BALANCE, ErrorCode.ACCOUNT_ACCESS_DENIED, ErrorCode.ACCOUNT_NOT_FOUND,
-            ErrorCode.CONCURRENT_UPDATE})
+    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNSUPPORTED_MEDIA_TYPE,
+            ErrorCode.ACCOUNT_NOT_ACTIVE, ErrorCode.INSUFFICIENT_BALANCE, ErrorCode.ACCOUNT_ACCESS_DENIED,
+            ErrorCode.ACCOUNT_NOT_FOUND, ErrorCode.CONCURRENT_UPDATE})
     @PostMapping("/by-number/{accountNumber}/debit")
     public AccountResponse debit(@Parameter(hidden = true) @AuthenticationPrincipal AuthUser authUser,
                                  @Parameter(description = "api.param.accountNumber", example = ACCOUNT_NUMBER_EXAMPLE)

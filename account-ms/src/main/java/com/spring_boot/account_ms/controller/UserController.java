@@ -5,6 +5,7 @@ import com.spring_boot.account_ms.dto.response.UserResponse;
 import com.spring_boot.account_ms.enums.ErrorCode;
 import com.spring_boot.account_ms.security.AuthUser;
 import com.spring_boot.account_ms.service.UserService;
+import com.spring_boot.account_ms.validation.AllowedSortFields;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,9 +35,9 @@ public class UserController {
     }
 
     @Operation(operationId = "getAllUsers", summary = "api.user.getAll.summary", description = "api.user.getAll.description")
-    @ApiErrorCodes({ErrorCode.INVALID_SORT_FIELD, ErrorCode.ACCESS_DENIED})
+    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.ACCESS_DENIED})
     @GetMapping
-    public PagedModel<UserResponse> getAll(@ParameterObject @SortDefault(sort = UserService.SORT_BY_ID) Pageable pageable) {
+    public PagedModel<UserResponse> getAll(@ParameterObject @SortDefault(sort = "id") @AllowedSortFields({"id", "email"}) Pageable pageable) {
         return new PagedModel<>(userService.getAll(pageable));
     }
 }

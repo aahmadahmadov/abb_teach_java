@@ -9,8 +9,10 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.text.MessageFormat;
 import java.util.Properties;
 
+import static com.spring_boot.payment_ms.TestData.UNKNOWN_PAYMENT_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class MessageBundlesTest {
@@ -34,6 +36,19 @@ class MessageBundlesTest {
         for (ErrorCode errorCode : ErrorCode.values()) {
             assertThat(az).as(errorCode.getCode()).containsKey(errorCode.getMessageKey());
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "_en", "_ru"})
+    void openApiErrorExamples_equalRealMessages(String suffix) throws IOException {
+        Properties messages = load("i18n/messages" + suffix + ".properties");
+        Properties openApi = load("i18n/openapi" + suffix + ".properties");
+
+        String notFound = MessageFormat.format(messages.getProperty(ErrorCode.PAYMENT_NOT_FOUND.getMessageKey()), String.valueOf(UNKNOWN_PAYMENT_ID));
+        String required = messages.getProperty("validation.required");
+
+        assertThat(openApi.getProperty("api.schema.error.message.example")).isEqualTo(notFound);
+        assertThat(openApi.getProperty("api.schema.error.errors.example")).isEqualTo("{\"amount\": \"" + required + "\"}");
     }
 
     private Properties load(String file) throws IOException {

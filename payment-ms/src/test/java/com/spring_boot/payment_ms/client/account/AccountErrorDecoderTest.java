@@ -1,9 +1,10 @@
-package com.spring_boot.payment_ms.client;
+package com.spring_boot.payment_ms.client.account;
 
 import com.spring_boot.payment_ms.enums.ErrorCode;
 import com.spring_boot.payment_ms.exception.AccountNotFoundException;
 import com.spring_boot.payment_ms.exception.AccountServiceUnavailableException;
 import com.spring_boot.payment_ms.exception.BadRequestException;
+import com.spring_boot.payment_ms.exception.ConflictException;
 import com.spring_boot.payment_ms.exception.BaseException;
 import com.spring_boot.payment_ms.exception.ForbiddenException;
 import com.spring_boot.payment_ms.exception.UnauthorizedException;
@@ -81,11 +82,28 @@ class AccountErrorDecoderTest {
     }
 
     @Test
-    void decode_conflict_returnsDefaultFeignException() {
+    void decode_conflict_returnsConflictWithRemoteMessage() {
         Exception result = decoder.decode(METHOD_KEY, response(HttpStatus.CONFLICT.value(), MESSAGE_BODY));
 
+        assertThat(result).isInstanceOf(ConflictException.class);
+        assertErrorCode(result, ErrorCode.ACCOUNT_CONFLICT);
+        assertRemoteMessage(result, REMOTE_MESSAGE);
+    }
+
+    @Test
+    void decode_otherClientError_returnsBadRequestWithRemoteMessage() {
+        Exception result = decoder.decode(METHOD_KEY, response(HttpStatus.UNPROCESSABLE_CONTENT.value(), MESSAGE_BODY));
+
+        assertThat(result).isInstanceOf(BadRequestException.class);
+        assertErrorCode(result, ErrorCode.ACCOUNT_REQUEST_REJECTED);
+        assertRemoteMessage(result, REMOTE_MESSAGE);
+    }
+
+    @Test
+    void decode_redirect_returnsDefaultFeignException() {
+        Exception result = decoder.decode(METHOD_KEY, response(HttpStatus.FOUND.value(), null));
+
         assertThat(result).isInstanceOf(FeignException.class).isNotInstanceOf(BaseException.class);
-        assertThat(((FeignException) result).status()).isEqualTo(HttpStatus.CONFLICT.value());
     }
 
     @Test

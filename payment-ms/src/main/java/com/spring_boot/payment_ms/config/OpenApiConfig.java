@@ -13,6 +13,7 @@ import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.HeaderParameter;
+import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -26,6 +27,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.http.HttpHeaders;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -37,10 +39,12 @@ public class OpenApiConfig {
 
     private final MessageSource messageSource;
     private final String serverUrl;
+    private final PaginationProperties paginationProperties;
 
-    public OpenApiConfig(MessageSource messageSource, @Value("${openapi.server-url}") String serverUrl) {
+    public OpenApiConfig(MessageSource messageSource, @Value("${openapi.server-url}") String serverUrl, PaginationProperties paginationProperties) {
         this.messageSource = messageSource;
         this.serverUrl = serverUrl;
+        this.paginationProperties = paginationProperties;
     }
 
     @Bean
@@ -92,7 +96,10 @@ public class OpenApiConfig {
             ModelConverters.getInstance().read(ErrorResponse.class).forEach(openApi.getComponents()::addSchemas);
             openApi.getComponents().getSchemas().values().forEach(schema -> resolveSchemaTexts(schema, locale));
 
-            openApi.getPaths().values().forEach(pathItem -> pathItem.readOperations().forEach(operation -> addGlobalHeaders(operation, locale)));
+            openApi.getPaths().values().forEach(pathItem -> pathItem.readOperations().forEach(operation -> {
+                describeSizeParameter(operation);
+                addGlobalHeaders(operation, locale);
+            }));
         };
     }
 
@@ -133,6 +140,20 @@ public class OpenApiConfig {
                 if (valueSchema.getExample() instanceof String example) {
                     valueSchema.setExample(resolve(example, locale));
                 }
+            }
+        }
+    }
+
+    private void describeSizeParameter(Operation operation) {
+        if (operation.getParameters() == null) {
+            return;
+        }
+
+        for (Parameter parameter : operation.getParameters()) {
+            if ("size".equals(parameter.getName()) && "query".equals(parameter.getIn())) {
+                Schema<Object> schema = parameter.getSchema();
+                schema.setDefault(paginationProperties.defaultSize());
+                schema.setMaximum(BigDecimal.valueOf(paginationProperties.maxSize()));
             }
         }
     }

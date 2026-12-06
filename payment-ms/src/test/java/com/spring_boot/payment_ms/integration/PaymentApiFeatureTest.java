@@ -2,6 +2,7 @@ package com.spring_boot.payment_ms.integration;
 
 import com.jayway.jsonpath.JsonPath;
 import com.spring_boot.payment_ms.config.OpenApiConfig;
+import com.spring_boot.payment_ms.config.PaginationProperties;
 import com.spring_boot.payment_ms.enums.AccountStatus;
 import com.spring_boot.payment_ms.enums.Currency;
 import com.spring_boot.payment_ms.enums.ErrorCode;
@@ -39,6 +40,7 @@ import static com.spring_boot.payment_ms.TestData.UNKNOWN_PAYMENT_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -52,6 +54,9 @@ class PaymentApiFeatureTest extends IntegrationTestBase {
 
     @Autowired
     private MessageSource messageSource;
+
+    @Autowired
+    private PaginationProperties paginationProperties;
 
     @Test
     void paymentFlow_createGetAndList_works() throws Exception {
@@ -205,6 +210,37 @@ class PaymentApiFeatureTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.errors.accountNumber").value(validationText(ValidationMessage.ACCOUNT_NUMBER_PATTERN, locale)));
 
         ACCOUNT_MS.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    @Test
+    void create_formUrlEncoded_returns415() throws Exception {
+        mockMvc.perform(post(PAYMENTS_URL).contentType(MediaType.APPLICATION_FORM_URLENCODED).content("accountNumber=" + ACCOUNT_NUMBER))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNSUPPORTED_MEDIA_TYPE.getCode()));
+
+        ACCOUNT_MS.verify(0, anyRequestedFor(anyUrl()));
+    }
+
+    @Test
+    void anyRequest_langOnlySeparator_returnsNormalJsonError() throws Exception {
+        mockMvc.perform(get(PAYMENTS_URL).param("lang", "-"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.code").value(ErrorCode.MISSING_PARAMETER.getCode()));
+    }
+
+    @Test
+    void apiDocs_sizeParameter_showsConfigDefaultAndMaximum() throws Exception {
+        JsonNode size = null;
+        for (JsonNode parameter : apiDocs(Locale.of("az")).path("paths").path(PAYMENTS_URL).path("get").path("parameters")) {
+            if (SIZE_PARAM.equals(parameter.path("name").asString())) {
+                size = parameter.path("schema");
+            }
+        }
+
+        assertThat(size).isNotNull();
+        assertThat(size.path("default").asInt()).isEqualTo(paginationProperties.defaultSize());
+        assertThat(size.path("maximum").asInt()).isEqualTo(paginationProperties.maxSize());
     }
 
     @Test

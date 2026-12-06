@@ -8,6 +8,7 @@ import org.springframework.http.HttpHeaders;
 
 import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -29,6 +30,12 @@ class UserFeatureTest extends FeatureTestBase {
         mockMvc.perform(get(USERS_URL).header(HttpHeaders.AUTHORIZATION, login(SeedData.AYSEL_EMAIL)))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value(ErrorCode.ACCESS_DENIED.getCode()));
+    }
+
+    @Test
+    void headAll_asUser_returnsForbidden() throws Exception {
+        mockMvc.perform(head(USERS_URL).header(HttpHeaders.AUTHORIZATION, login(SeedData.AYSEL_EMAIL)))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -59,10 +66,12 @@ class UserFeatureTest extends FeatureTestBase {
     }
 
     @Test
-    void getAll_sortByForbiddenField_returnsInvalidSortField() throws Exception {
+    void getAll_sortByForbiddenField_returnsValidationErrorOnSort() throws Exception {
         mockMvc.perform(get(USERS_URL).param(SORT_PARAM, "password")
                         .header(HttpHeaders.AUTHORIZATION, login(SeedData.ADMIN_EMAIL)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(ErrorCode.INVALID_SORT_FIELD.getCode()));
+                .andExpect(jsonPath("$.code").value(ErrorCode.VALIDATION_ERROR.getCode()))
+                .andExpect(jsonPath("$.errors.sort").exists())
+                .andExpect(jsonPath("$.errors.pageable").doesNotExist());
     }
 }

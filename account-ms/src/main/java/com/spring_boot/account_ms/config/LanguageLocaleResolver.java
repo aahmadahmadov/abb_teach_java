@@ -25,7 +25,13 @@ public class LanguageLocaleResolver implements LocaleResolver {
             return AZ;
         }
 
-        String code = lang.split("[,;-]")[0].trim().toLowerCase();
+        String[] parts = lang.split("[,;-]");
+
+        if (parts.length == 0) {
+            return AZ;
+        }
+
+        String code = parts[0].trim().toLowerCase();
 
         return switch (code) {
             case "en", "eng" -> EN;

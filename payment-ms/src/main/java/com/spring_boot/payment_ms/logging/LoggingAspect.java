@@ -1,5 +1,6 @@
 package com.spring_boot.payment_ms.logging;
 
+import com.spring_boot.payment_ms.exception.BaseException;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -26,7 +27,7 @@ public class LoggingAspect {
     public void serviceLayer() {
     }
 
-    @Pointcut("execution(* com.spring_boot.payment_ms.client..*(..))")
+    @Pointcut("execution(* com.spring_boot.payment_ms.client..*Client.*(..))")
     public void clientLayer() {
     }
 
@@ -54,8 +55,13 @@ public class LoggingAspect {
 
             return result;
         } catch (Throwable ex) {
-            write(info, "<x- " + method + " (" + (System.currentTimeMillis() - start) + " ms) "
-                    + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+            String error = ex.getClass().getSimpleName();
+
+            if (ex instanceof BaseException baseException) {
+                error = error + " " + baseException.getErrorCode().getCode();
+            }
+
+            write(info, "<x- " + method + " (" + (System.currentTimeMillis() - start) + " ms) " + error);
 
             throw ex;
         }

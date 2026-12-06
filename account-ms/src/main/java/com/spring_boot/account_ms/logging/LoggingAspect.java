@@ -1,5 +1,6 @@
 package com.spring_boot.account_ms.logging;
 
+import com.spring_boot.account_ms.exception.BaseException;
 import lombok.extern.slf4j.Slf4j;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
@@ -51,8 +52,13 @@ public class LoggingAspect {
 
             return result;
         } catch (Throwable ex) {
-            write(controller, "<x- " + method + " (" + (System.currentTimeMillis() - start) + " ms) "
-                    + ex.getClass().getSimpleName() + ": " + ex.getMessage());
+            String error = ex.getClass().getSimpleName();
+
+            if (ex instanceof BaseException baseException) {
+                error = error + " " + baseException.getErrorCode().getCode();
+            }
+
+            write(controller, "<x- " + method + " (" + (System.currentTimeMillis() - start) + " ms) " + error);
 
             throw ex;
         }

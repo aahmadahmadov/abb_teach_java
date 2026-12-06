@@ -1,8 +1,9 @@
-package com.spring_boot.payment_ms.client;
+package com.spring_boot.payment_ms.client.account;
 
 import com.spring_boot.payment_ms.exception.AccountNotFoundException;
 import com.spring_boot.payment_ms.exception.AccountServiceUnavailableException;
 import com.spring_boot.payment_ms.exception.BadRequestException;
+import com.spring_boot.payment_ms.exception.ConflictException;
 import com.spring_boot.payment_ms.exception.ForbiddenException;
 import com.spring_boot.payment_ms.exception.UnauthorizedException;
 import feign.Response;
@@ -32,12 +33,16 @@ public class AccountErrorDecoder implements ErrorDecoder {
             return new AccountServiceUnavailableException(readMessage(response));
         }
 
+        if (!status.is4xxClientError()) {
+            return defaultDecoder.decode(methodKey, response);
+        }
+
         return switch (status) {
-            case BAD_REQUEST -> new BadRequestException(readMessage(response));
             case UNAUTHORIZED -> new UnauthorizedException(readMessage(response));
             case FORBIDDEN -> new ForbiddenException(readMessage(response));
             case NOT_FOUND -> new AccountNotFoundException(readMessage(response));
-            default -> defaultDecoder.decode(methodKey, response);
+            case CONFLICT -> new ConflictException(readMessage(response));
+            default -> new BadRequestException(readMessage(response));
         };
     }
 

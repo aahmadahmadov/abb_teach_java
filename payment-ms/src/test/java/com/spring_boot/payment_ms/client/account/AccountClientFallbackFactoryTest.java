@@ -1,5 +1,6 @@
-package com.spring_boot.payment_ms.client;
+package com.spring_boot.payment_ms.client.account;
 
+import com.spring_boot.payment_ms.client.account.dto.DebitRequest;
 import com.spring_boot.payment_ms.enums.ErrorCode;
 import com.spring_boot.payment_ms.exception.AccountNotFoundException;
 import com.spring_boot.payment_ms.exception.AccountServiceUnavailableException;

@@ -1,5 +1,9 @@
 package com.spring_boot.payment_ms.exception;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.spring_boot.payment_ms.config.LanguageLocaleResolver;
 import com.spring_boot.payment_ms.dto.response.ErrorResponse;
 import com.spring_boot.payment_ms.entity.Payment;
@@ -7,24 +11,30 @@ import com.spring_boot.payment_ms.enums.Currency;
 import com.spring_boot.payment_ms.enums.ErrorCode;
 import feign.Request;
 import feign.RetryableException;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.support.ResourceBundleMessageSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static com.spring_boot.payment_ms.TestData.ACCOUNT_NUMBER;
 import static com.spring_boot.payment_ms.TestData.LOCALES;
 import static com.spring_boot.payment_ms.TestData.PAYMENT_ID;
 import static com.spring_boot.payment_ms.TestData.REMOTE_MESSAGE;
@@ -114,6 +124,39 @@ class GlobalExceptionHandlerTest {
         ResponseEntity<ErrorResponse> result = handler.handleMissingParam(ex, request(locale));
 
         assertError(result, ErrorCode.MISSING_PARAMETER, expected(ErrorCode.MISSING_PARAMETER, locale, ACCOUNT_NUMBER_PARAM));
+    }
+
+    @ParameterizedTest
+    @MethodSource(LOCALES)
+    void handleUnsupportedMediaType_returnsUnsupportedMediaType(Locale locale) {
+        HttpMediaTypeNotSupportedException ex = new HttpMediaTypeNotSupportedException(MediaType.APPLICATION_FORM_URLENCODED, List.of(MediaType.APPLICATION_JSON));
+
+        ResponseEntity<ErrorResponse> result = handler.handleUnsupportedMediaType(ex, request(locale));
+
+        assertError(result, ErrorCode.UNSUPPORTED_MEDIA_TYPE, expected(ErrorCode.UNSUPPORTED_MEDIA_TYPE, locale));
+    }
+
+    @Test
+    void handleBase_clientError_warnLineHasCodeAndPathButNoArgs() {
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        logger.setLevel(Level.INFO);
+
+        try {
+            handler.handleBase(new BadRequestException(ErrorCode.ACCOUNT_NOT_ACTIVE, ACCOUNT_NUMBER, "BLOCKED"), request(Locale.of("az")));
+        } finally {
+            logger.detachAppender(appender);
+            logger.setLevel(null);
+        }
+
+        assertThat(appender.list).hasSize(1);
+        assertThat(appender.list.get(0).getLevel()).isEqualTo(Level.WARN);
+        assertThat(appender.list.get(0).getFormattedMessage())
+                .contains(ErrorCode.ACCOUNT_NOT_ACTIVE.getCode(), PATH)
+                .doesNotContain(ACCOUNT_NUMBER);
+        assertThat(appender.list.get(0).getThrowableProxy()).isNull();
     }
 
     @ParameterizedTest

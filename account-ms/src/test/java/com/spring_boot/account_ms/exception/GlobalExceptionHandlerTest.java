@@ -1,5 +1,9 @@
 package com.spring_boot.account_ms.exception;
 
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.spring_boot.account_ms.TestData;
 import com.spring_boot.account_ms.config.LanguageLocaleResolver;
 import com.spring_boot.account_ms.dto.response.ErrorResponse;
@@ -9,6 +13,7 @@ import com.spring_boot.account_ms.logging.RequestIdFilter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.support.ResourceBundleMessageSource;
@@ -25,6 +30,7 @@ import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
 import org.springframework.validation.method.ParameterValidationResult;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -50,6 +56,7 @@ class GlobalExceptionHandlerTest {
     private static final String PARAM = "page";
     private static final String BAD_VALUE = "abc";
     private static final String DETAIL = "detail";
+    private static final String EMAIL = "aysel@bank.az";
     private static final String REQUEST_ID = "test-12345678";
 
     private final ResourceBundleMessageSource messageSource = messageSource();
@@ -140,6 +147,33 @@ class GlobalExceptionHandlerTest {
         } finally {
             MDC.remove(RequestIdFilter.REQUEST_ID);
         }
+    }
+
+    @Test
+    void handleUnsupportedMediaType_formPost_returnsUnsupportedMediaType() {
+        ResponseEntity<ErrorResponse> response =
+                handler.handleUnsupportedMediaType(new HttpMediaTypeNotSupportedException(DETAIL), request);
+
+        assertError(response, ErrorCode.UNSUPPORTED_MEDIA_TYPE);
+    }
+
+    @Test
+    void handleBase_clientError_warnLineHasCodeAndPathButNoArgsOrStackTrace() {
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            handler.handleBase(new ConflictException(ErrorCode.USER_EMAIL_EXISTS, EMAIL), request);
+        } finally {
+            logger.detachAppender(appender);
+        }
+
+        ILoggingEvent warn = appender.list.get(0);
+        assertThat(warn.getLevel()).isEqualTo(Level.WARN);
+        assertThat(warn.getFormattedMessage()).contains(ErrorCode.USER_EMAIL_EXISTS.getCode(), PATH).doesNotContain(EMAIL);
+        assertThat(warn.getThrowableProxy()).isNull();
     }
 
     @Test

@@ -11,6 +11,7 @@ import com.spring_boot.account_ms.security.jwt.JwtService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 
 import java.util.Locale;
@@ -120,6 +121,23 @@ class AuthFeatureTest extends FeatureTestBase {
         mockMvc.perform(post(LOGIN_URL).contentType(MediaType.APPLICATION_JSON).content(json(request)))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ErrorCode.BAD_CREDENTIALS.getCode()));
+    }
+
+    @Test
+    void register_formUrlEncoded_returnsUnsupportedMediaType() throws Exception {
+        mockMvc.perform(post(REGISTER_URL).contentType(MediaType.APPLICATION_FORM_URLENCODED).content("email=a@bank.az"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNSUPPORTED_MEDIA_TYPE.getCode()));
+    }
+
+    @Test
+    void login_garbageBearerHeader_stillReturnsToken() throws Exception {
+        LoginRequest request = new LoginRequest(SeedData.AYSEL_EMAIL, SeedData.PASSWORD);
+
+        mockMvc.perform(post(LOGIN_URL).header(HttpHeaders.AUTHORIZATION, bearer("not-a-token"))
+                        .contentType(MediaType.APPLICATION_JSON).content(json(request)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(ACCESS_TOKEN_PATH).value(not(blankOrNullString())));
     }
 
     @Test

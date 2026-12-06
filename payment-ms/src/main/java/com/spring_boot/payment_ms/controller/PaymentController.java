@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import static com.spring_boot.payment_ms.enums.ErrorCode.ACCOUNT_CIRCUIT_OPEN;
+import static com.spring_boot.payment_ms.enums.ErrorCode.ACCOUNT_CONFLICT;
 import static com.spring_boot.payment_ms.enums.ErrorCode.ACCOUNT_FORBIDDEN;
 import static com.spring_boot.payment_ms.enums.ErrorCode.ACCOUNT_NOT_ACTIVE;
 import static com.spring_boot.payment_ms.enums.ErrorCode.ACCOUNT_NOT_FOUND;
@@ -37,7 +38,9 @@ import static com.spring_boot.payment_ms.enums.ErrorCode.INVALID_CURSOR;
 import static com.spring_boot.payment_ms.enums.ErrorCode.MALFORMED_REQUEST;
 import static com.spring_boot.payment_ms.enums.ErrorCode.MISSING_PARAMETER;
 import static com.spring_boot.payment_ms.enums.ErrorCode.PAYMENT_NOT_FOUND;
+import static com.spring_boot.payment_ms.enums.ErrorCode.PAYMENT_OUTCOME_UNKNOWN;
 import static com.spring_boot.payment_ms.enums.ErrorCode.TYPE_MISMATCH;
+import static com.spring_boot.payment_ms.enums.ErrorCode.UNSUPPORTED_MEDIA_TYPE;
 import static com.spring_boot.payment_ms.enums.ErrorCode.VALIDATION_ERROR;
 
 @RestController
@@ -49,9 +52,9 @@ public class PaymentController {
     private final PaymentService paymentService;
 
     @Operation(operationId = "createPayment", summary = "api.payment.create.summary", description = "api.payment.create.description")
-    @ApiErrorCodes({VALIDATION_ERROR, MALFORMED_REQUEST, ACCOUNT_NOT_ACTIVE, CURRENCY_MISMATCH, ACCOUNT_REQUEST_REJECTED,
-            ACCOUNT_UNAUTHORIZED, ACCOUNT_FORBIDDEN, ACCOUNT_NOT_FOUND, INTERNAL_ERROR,
-            ACCOUNT_SERVICE_ERROR, ACCOUNT_SERVICE_UNREACHABLE, ACCOUNT_CIRCUIT_OPEN})
+    @ApiErrorCodes({VALIDATION_ERROR, MALFORMED_REQUEST, UNSUPPORTED_MEDIA_TYPE, ACCOUNT_NOT_ACTIVE, CURRENCY_MISMATCH,
+            ACCOUNT_REQUEST_REJECTED, ACCOUNT_UNAUTHORIZED, ACCOUNT_FORBIDDEN, ACCOUNT_NOT_FOUND, ACCOUNT_CONFLICT, INTERNAL_ERROR,
+            ACCOUNT_SERVICE_ERROR, ACCOUNT_SERVICE_UNREACHABLE, ACCOUNT_CIRCUIT_OPEN, PAYMENT_OUTCOME_UNKNOWN})
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public PaymentResponse create(@Valid @RequestBody CreatePaymentRequest request) {
@@ -71,7 +74,7 @@ public class PaymentController {
     public CursorPageResponse<PaymentResponse> getByAccountNumber(
             @Parameter(description = "api.param.accountNumber", example = "AZ0000000000000001") @RequestParam @AzAccountNumber String accountNumber,
             @Parameter(description = "api.param.cursor", example = "MTQ") @RequestParam(required = false) String cursor,
-            @Parameter(description = "api.param.size", example = "20") @RequestParam(required = false) @Positive(message = ValidationMessage.Keys.POSITIVE) Integer size) {
+            @Parameter(description = "api.param.size") @RequestParam(required = false) @Positive(message = ValidationMessage.Keys.POSITIVE) Integer size) {
 
         return paymentService.getByAccountNumber(accountNumber, cursor, size);
     }

@@ -1,6 +1,8 @@
 package com.spring_boot.payment_ms.config;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -56,6 +58,15 @@ class LanguageLocaleResolverTest {
     void resolveLocale_unsupportedLanguage_returnsAz() {
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.addHeader(HttpHeaders.ACCEPT_LANGUAGE, "de-DE");
+
+        assertThat(resolver.resolveLocale(request)).isEqualTo(AZ);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"-", ",", ";"})
+    void resolveLocale_onlySeparator_returnsAz(String lang) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setParameter("lang", lang);
 
         assertThat(resolver.resolveLocale(request)).isEqualTo(AZ);
     }

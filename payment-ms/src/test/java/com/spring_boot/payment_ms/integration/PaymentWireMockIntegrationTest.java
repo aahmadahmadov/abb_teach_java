@@ -217,16 +217,59 @@ class PaymentWireMockIntegrationTest extends IntegrationTestBase {
     }
 
     @Test
-    void create_debitServerError_returns503AndSavesFailed() throws Exception {
+    void create_debitServerError_returns503OutcomeUnknownAndLeavesPending() throws Exception {
         stubAccount(AccountStatus.ACTIVE, Currency.AZN);
         ACCOUNT_MS.stubFor(WireMock.post(urlPathEqualTo(DEBIT_URL))
                 .willReturn(errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, REMOTE_MESSAGE)));
 
         createPayment(Currency.AZN, TOKEN)
                 .andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value(ErrorCode.ACCOUNT_SERVICE_ERROR.getCode()));
+                .andExpect(jsonPath("$.code").value(ErrorCode.PAYMENT_OUTCOME_UNKNOWN.getCode()));
+
+        assertThat(latestPayment().getStatus()).isEqualTo(PaymentStatus.PENDING);
+    }
+
+    @Test
+    void create_debitSlowerThanReadTimeout_returns503OutcomeUnknownAndLeavesPending() throws Exception {
+        stubAccount(AccountStatus.ACTIVE, Currency.AZN);
+        ACCOUNT_MS.stubFor(WireMock.post(urlPathEqualTo(DEBIT_URL))
+                .willReturn(okJson(accountJson(AccountStatus.ACTIVE, Currency.AZN, BALANCE)).withFixedDelay(readTimeout * 2)));
+
+        MvcResult result = createPayment(Currency.AZN, TOKEN)
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(ErrorCode.PAYMENT_OUTCOME_UNKNOWN.getCode()))
+                .andReturn();
+
+        Payment latest = latestPayment();
+        assertThat(latest.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat((String) JsonPath.read(result.getResponse().getContentAsString(), "$.message")).contains(String.valueOf(latest.getId()));
+    }
+
+    @Test
+    void create_debitConflict_returns409AndSavesFailed() throws Exception {
+        stubAccount(AccountStatus.ACTIVE, Currency.AZN);
+        ACCOUNT_MS.stubFor(WireMock.post(urlPathEqualTo(DEBIT_URL))
+                .willReturn(errorResponse(HttpStatus.CONFLICT, REMOTE_MESSAGE)));
+
+        createPayment(Currency.AZN, TOKEN)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value(ErrorCode.ACCOUNT_CONFLICT.getCode()))
+                .andExpect(jsonPath("$.message").value(REMOTE_MESSAGE));
 
         assertThat(latestPayment().getStatus()).isEqualTo(PaymentStatus.FAILED);
+    }
+
+    @Test
+    void create_langParamWithoutHeader_sendsLanguageToAccountMs() throws Exception {
+        stubAccount(AccountStatus.ACTIVE, Currency.AZN);
+        stubDebitOk();
+
+        mockMvc.perform(post(PAYMENTS_URL).param("lang", "ru").header(HttpHeaders.AUTHORIZATION, TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content(paymentJson(Currency.AZN)))
+                .andExpect(status().isCreated());
+
+        ACCOUNT_MS.verify(getRequestedFor(urlPathEqualTo(ACCOUNT_URL)).withHeader(HttpHeaders.ACCEPT_LANGUAGE, equalTo("ru")));
+        ACCOUNT_MS.verify(postRequestedFor(urlPathEqualTo(DEBIT_URL)).withHeader(HttpHeaders.ACCEPT_LANGUAGE, equalTo("ru")));
     }
 
     @Test

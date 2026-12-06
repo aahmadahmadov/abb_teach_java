@@ -28,7 +28,7 @@ public class AuthController {
     private final AuthService authService;
 
     @Operation(operationId = "registerUser", summary = "api.auth.register.summary", description = "api.auth.register.description")
-    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.USER_EMAIL_EXISTS})
+    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNSUPPORTED_MEDIA_TYPE, ErrorCode.USER_EMAIL_EXISTS})
     @SecurityRequirements()
     @PostMapping("/register")
     @ResponseStatus(HttpStatus.CREATED)
@@ -37,7 +37,7 @@ public class AuthController {
     }
 
     @Operation(operationId = "login", summary = "api.auth.login.summary", description = "api.auth.login.description")
-    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.BAD_CREDENTIALS})
+    @ApiErrorCodes({ErrorCode.VALIDATION_ERROR, ErrorCode.MALFORMED_REQUEST, ErrorCode.UNSUPPORTED_MEDIA_TYPE, ErrorCode.BAD_CREDENTIALS})
     @SecurityRequirements()
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest request) {

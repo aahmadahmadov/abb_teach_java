@@ -160,6 +160,13 @@ class AccountFeatureTest extends FeatureTestBase {
     }
 
     @Test
+    void myAccounts_langOnlySeparator_returnsNormalUnauthorizedError() throws Exception {
+        mockMvc.perform(get(MY_ACCOUNTS_URL).param("lang", "-"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHORIZED.getCode()));
+    }
+
+    @Test
     void myAccounts_invalidToken_returnsTokenInvalid() throws Exception {
         mockMvc.perform(get(MY_ACCOUNTS_URL).header(HttpHeaders.AUTHORIZATION, bearer("not-a-token")))
                 .andExpect(status().isUnauthorized())

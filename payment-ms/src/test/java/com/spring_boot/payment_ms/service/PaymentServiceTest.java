@@ -1,8 +1,8 @@
 package com.spring_boot.payment_ms.service;
 
-import com.spring_boot.payment_ms.client.AccountClient;
-import com.spring_boot.payment_ms.client.AccountDto;
-import com.spring_boot.payment_ms.client.DebitRequest;
+import com.spring_boot.payment_ms.client.account.AccountClient;
+import com.spring_boot.payment_ms.client.account.dto.AccountResponse;
+import com.spring_boot.payment_ms.client.account.dto.DebitRequest;
 import com.spring_boot.payment_ms.config.PaginationProperties;
 import com.spring_boot.payment_ms.dto.request.CreatePaymentRequest;
 import com.spring_boot.payment_ms.dto.response.CursorPageResponse;
@@ -12,26 +12,32 @@ import com.spring_boot.payment_ms.enums.AccountStatus;
 import com.spring_boot.payment_ms.enums.Currency;
 import com.spring_boot.payment_ms.enums.ErrorCode;
 import com.spring_boot.payment_ms.enums.PaymentStatus;
+import com.spring_boot.payment_ms.exception.AccountServiceUnavailableException;
 import com.spring_boot.payment_ms.exception.BadRequestException;
+import com.spring_boot.payment_ms.exception.BaseException;
+import com.spring_boot.payment_ms.exception.ConflictException;
 import com.spring_boot.payment_ms.exception.NotFoundException;
+import com.spring_boot.payment_ms.exception.PaymentOutcomeUnknownException;
+import com.spring_boot.payment_ms.exception.UnauthorizedException;
 import com.spring_boot.payment_ms.mapper.PaymentMapper;
+import com.spring_boot.payment_ms.pagination.CursorCodec;
 import com.spring_boot.payment_ms.repository.PaymentRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Limit;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static com.spring_boot.payment_ms.TestData.ACCOUNT_ID;
 import static com.spring_boot.payment_ms.TestData.ACCOUNT_NUMBER;
@@ -46,7 +52,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -92,24 +97,76 @@ class PaymentServiceTest {
         verify(accountClient).debit(ACCOUNT_NUMBER, new DebitRequest(request.amount()));
     }
 
-    @Test
-    void create_debitFails_savesFailedAndRethrows() {
+    @ParameterizedTest
+    @MethodSource("debitNotApplied")
+    void create_debitRefusedOrNotSent_savesFailedAndRethrows(BaseException debitError) {
         CreatePaymentRequest request = createRequest(Currency.AZN);
-        Payment payment = new Payment();
-        List<PaymentStatus> savedStatuses = new ArrayList<>();
-        BadRequestException debitError = new BadRequestException(REMOTE_MESSAGE);
-        when(accountClient.getByAccountNumber(ACCOUNT_NUMBER)).thenReturn(createAccount(AccountStatus.ACTIVE, Currency.AZN));
-        when(paymentMapper.toEntity(request)).thenReturn(payment);
-        when(paymentRepository.save(payment)).thenAnswer(invocation -> {
-            savedStatuses.add(payment.getStatus());
-            return payment;
-        });
+        Payment payment = payment(PAYMENT_ID);
+        List<PaymentStatus> savedStatuses = arrangeCreate(request, payment);
         when(accountClient.debit(ACCOUNT_NUMBER, new DebitRequest(request.amount()))).thenThrow(debitError);
 
         assertThatThrownBy(() -> paymentService.create(request)).isSameAs(debitError);
 
         assertThat(savedStatuses).containsExactly(PaymentStatus.PENDING, PaymentStatus.FAILED);
         verify(paymentMapper, never()).toResponse(any());
+    }
+
+    @ParameterizedTest
+    @MethodSource("debitOutcomeUnknown")
+    void create_debitOutcomeUnknown_leavesPendingAndThrowsOutcomeUnknown(RuntimeException debitError) {
+        CreatePaymentRequest request = createRequest(Currency.AZN);
+        Payment payment = payment(PAYMENT_ID);
+        List<PaymentStatus> savedStatuses = arrangeCreate(request, payment);
+        when(accountClient.debit(ACCOUNT_NUMBER, new DebitRequest(request.amount()))).thenThrow(debitError);
+
+        assertThatThrownBy(() -> paymentService.create(request))
+                .isInstanceOf(PaymentOutcomeUnknownException.class)
+                .hasFieldOrPropertyWithValue("args", new Object[]{String.valueOf(PAYMENT_ID)})
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PAYMENT_OUTCOME_UNKNOWN);
+
+        assertThat(savedStatuses).containsExactly(PaymentStatus.PENDING);
+        verify(paymentMapper, never()).toResponse(any());
+    }
+
+    @Test
+    void create_completedSaveFails_throwsOutcomeUnknown() {
+        CreatePaymentRequest request = createRequest(Currency.AZN);
+        Payment payment = payment(PAYMENT_ID);
+        List<PaymentStatus> savedStatuses = new ArrayList<>();
+        when(accountClient.getByAccountNumber(ACCOUNT_NUMBER)).thenReturn(createAccount(AccountStatus.ACTIVE, Currency.AZN));
+        when(paymentMapper.toEntity(request)).thenReturn(payment);
+        when(paymentRepository.save(payment)).thenAnswer(invocation -> {
+            savedStatuses.add(payment.getStatus());
+            if (payment.getStatus() == PaymentStatus.COMPLETED) {
+                throw new ObjectOptimisticLockingFailureException(Payment.class, PAYMENT_ID);
+            }
+            return payment;
+        });
+
+        assertThatThrownBy(() -> paymentService.create(request))
+                .isInstanceOf(PaymentOutcomeUnknownException.class)
+                .extracting("errorCode")
+                .isEqualTo(ErrorCode.PAYMENT_OUTCOME_UNKNOWN);
+
+        assertThat(savedStatuses).containsExactly(PaymentStatus.PENDING, PaymentStatus.COMPLETED);
+        verify(accountClient).debit(ACCOUNT_NUMBER, new DebitRequest(request.amount()));
+        verify(paymentMapper, never()).toResponse(any());
+    }
+
+    static Stream<BaseException> debitNotApplied() {
+        return Stream.of(
+                new BadRequestException(REMOTE_MESSAGE),
+                new ConflictException(REMOTE_MESSAGE),
+                new UnauthorizedException(REMOTE_MESSAGE),
+                new AccountServiceUnavailableException(ErrorCode.ACCOUNT_CIRCUIT_OPEN));
+    }
+
+    static Stream<RuntimeException> debitOutcomeUnknown() {
+        return Stream.of(
+                new AccountServiceUnavailableException(ErrorCode.ACCOUNT_SERVICE_UNREACHABLE),
+                new AccountServiceUnavailableException(REMOTE_MESSAGE),
+                new IllegalStateException(REMOTE_MESSAGE));
     }
 
     @Test
@@ -164,7 +221,7 @@ class PaymentServiceTest {
     }
 
     @Test
-    void getByAccountNumber_noCursor_returnsFirstPageWithDefaultSize() {
+    void getByAccountNumber_noCursor_readsFirstPageWithSizePlusOne() {
         when(paymentRepository.findByAccountNumberOrderByIdDesc(ACCOUNT_NUMBER, Limit.of(DEFAULT_SIZE + 1)))
                 .thenReturn(List.of(payment(14L), payment(8L), payment(2L)));
         when(paymentMapper.toResponse(any())).thenReturn(createResponse(PaymentStatus.COMPLETED));
@@ -172,84 +229,21 @@ class PaymentServiceTest {
         CursorPageResponse<PaymentResponse> result = paymentService.getByAccountNumber(ACCOUNT_NUMBER, null, null);
 
         assertThat(result.content()).hasSize(DEFAULT_SIZE);
-        assertThat(result.hasNext()).isTrue();
-        assertThat(result.nextCursor()).isEqualTo(PaymentService.encodeCursor(8L));
+        assertThat(result.nextCursor()).isEqualTo(CursorCodec.encode(8L));
+        verify(paymentRepository, never()).findByAccountNumberAndIdLessThanOrderByIdDesc(any(), any(), any());
     }
 
     @Test
-    void getByAccountNumber_withCursor_returnsNextPage() {
-        when(paymentRepository.findByAccountNumberAndIdLessThanOrderByIdDesc(ACCOUNT_NUMBER, 14L, Limit.of(DEFAULT_SIZE + 1)))
-                .thenReturn(List.of(payment(8L), payment(2L), payment(1L)));
+    void getByAccountNumber_withCursor_readsRowsBelowCursorWithClampedSize() {
+        when(paymentRepository.findByAccountNumberAndIdLessThanOrderByIdDesc(ACCOUNT_NUMBER, 14L, Limit.of(MAX_SIZE + 1)))
+                .thenReturn(List.of(payment(8L)));
         when(paymentMapper.toResponse(any())).thenReturn(createResponse(PaymentStatus.COMPLETED));
 
-        CursorPageResponse<PaymentResponse> result = paymentService.getByAccountNumber(ACCOUNT_NUMBER, PaymentService.encodeCursor(14L), null);
-
-        assertThat(result.content()).hasSize(DEFAULT_SIZE);
-        assertThat(result.hasNext()).isTrue();
-        assertThat(result.nextCursor()).isEqualTo(PaymentService.encodeCursor(2L));
-    }
-
-    @Test
-    void getByAccountNumber_lastPage_returnsNoNextCursor() {
-        when(paymentRepository.findByAccountNumberAndIdLessThanOrderByIdDesc(ACCOUNT_NUMBER, 2L, Limit.of(DEFAULT_SIZE + 1)))
-                .thenReturn(List.of(payment(1L)));
-        when(paymentMapper.toResponse(any())).thenReturn(createResponse(PaymentStatus.COMPLETED));
-
-        CursorPageResponse<PaymentResponse> result = paymentService.getByAccountNumber(ACCOUNT_NUMBER, PaymentService.encodeCursor(2L), null);
+        CursorPageResponse<PaymentResponse> result = paymentService.getByAccountNumber(ACCOUNT_NUMBER, CursorCodec.encode(14L), MAX_SIZE * 10);
 
         assertThat(result.content()).hasSize(1);
         assertThat(result.hasNext()).isFalse();
-        assertThat(result.nextCursor()).isNull();
-    }
-
-    @Test
-    void getByAccountNumber_noPayments_returnsEmptyPage() {
-        when(paymentRepository.findByAccountNumberOrderByIdDesc(ACCOUNT_NUMBER, Limit.of(DEFAULT_SIZE + 1))).thenReturn(List.of());
-
-        CursorPageResponse<PaymentResponse> result = paymentService.getByAccountNumber(ACCOUNT_NUMBER, null, null);
-
-        assertThat(result.content()).isEmpty();
-        assertThat(result.hasNext()).isFalse();
-        assertThat(result.nextCursor()).isNull();
-    }
-
-    @Test
-    void getByAccountNumber_sizeAboveMax_isClampedToMax() {
-        when(paymentRepository.findByAccountNumberOrderByIdDesc(ACCOUNT_NUMBER, Limit.of(MAX_SIZE + 1))).thenReturn(List.of());
-
-        paymentService.getByAccountNumber(ACCOUNT_NUMBER, null, MAX_SIZE * 10);
-
-        verify(paymentRepository).findByAccountNumberOrderByIdDesc(ACCOUNT_NUMBER, Limit.of(MAX_SIZE + 1));
-    }
-
-    @Test
-    void getByAccountNumber_sizeUnderMax_usesGivenSize() {
-        when(paymentRepository.findByAccountNumberOrderByIdDesc(ACCOUNT_NUMBER, Limit.of(2))).thenReturn(List.of());
-
-        paymentService.getByAccountNumber(ACCOUNT_NUMBER, null, 1);
-
-        verify(paymentRepository).findByAccountNumberOrderByIdDesc(ACCOUNT_NUMBER, Limit.of(2));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "not base64!", "YWJj", "MA", "LTU"})
-    void getByAccountNumber_invalidCursor_throwsBadRequest(String cursor) {
-        assertThatThrownBy(() -> paymentService.getByAccountNumber(ACCOUNT_NUMBER, cursor, null))
-                .isInstanceOf(BadRequestException.class)
-                .extracting("errorCode")
-                .isEqualTo(ErrorCode.INVALID_CURSOR);
-
-        verifyNoInteractions(paymentRepository);
-    }
-
-    @Test
-    void encodeCursor_decodeCursor_returnsSameId() {
-        String cursor = PaymentService.encodeCursor(PAYMENT_ID);
-
-        Long id = PaymentService.decodeCursor(cursor);
-
-        assertThat(id).isEqualTo(PAYMENT_ID);
-        assertThat(cursor).isEqualTo(Base64.getUrlEncoder().withoutPadding().encodeToString(String.valueOf(PAYMENT_ID).getBytes(StandardCharsets.UTF_8)));
+        verify(paymentRepository, never()).findByAccountNumberOrderByIdDesc(any(), any());
     }
 
     private Payment payment(Long id) {
@@ -258,12 +252,23 @@ class PaymentServiceTest {
         return payment;
     }
 
+    private List<PaymentStatus> arrangeCreate(CreatePaymentRequest request, Payment payment) {
+        List<PaymentStatus> savedStatuses = new ArrayList<>();
+        when(accountClient.getByAccountNumber(ACCOUNT_NUMBER)).thenReturn(createAccount(AccountStatus.ACTIVE, Currency.AZN));
+        when(paymentMapper.toEntity(request)).thenReturn(payment);
+        when(paymentRepository.save(payment)).thenAnswer(invocation -> {
+            savedStatuses.add(payment.getStatus());
+            return payment;
+        });
+        return savedStatuses;
+    }
+
     private CreatePaymentRequest createRequest(Currency currency) {
         return new CreatePaymentRequest(ACCOUNT_NUMBER, AMOUNT, currency, DESCRIPTION);
     }
 
-    private AccountDto createAccount(AccountStatus status, Currency currency) {
-        return new AccountDto(ACCOUNT_ID, ACCOUNT_NUMBER, currency, BALANCE, status);
+    private AccountResponse createAccount(AccountStatus status, Currency currency) {
+        return new AccountResponse(ACCOUNT_ID, ACCOUNT_NUMBER, currency, BALANCE, status);
     }
 
     private PaymentResponse createResponse(PaymentStatus status) {

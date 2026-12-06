@@ -5,6 +5,8 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.spring_boot.account_ms.controller.AuthController;
+import com.spring_boot.account_ms.enums.ErrorCode;
+import com.spring_boot.account_ms.exception.ConflictException;
 import com.spring_boot.account_ms.service.AccountService;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.reflect.MethodSignature;
@@ -84,7 +86,18 @@ class LoggingAspectTest {
 
         assertThatThrownBy(() -> aspect.logAround(pjp)).isInstanceOf(IllegalStateException.class);
 
-        assertThat(messages().get(1)).startsWith("<x- AuthController.login").contains("IllegalStateException: boom");
+        assertThat(messages().get(1)).startsWith("<x- AuthController.login").endsWith("IllegalStateException").doesNotContain("boom");
+    }
+
+    @Test
+    void logAround_baseExceptionThrown_logsClassAndErrorCodeWithoutArgs() throws Throwable {
+        logger.setLevel(Level.INFO);
+        ProceedingJoinPoint pjp = joinPoint(AuthController.class);
+        when(pjp.proceed()).thenThrow(new ConflictException(ErrorCode.USER_EMAIL_EXISTS, EMAIL));
+
+        assertThatThrownBy(() -> aspect.logAround(pjp)).isInstanceOf(ConflictException.class);
+
+        assertThat(messages().get(1)).endsWith("ConflictException " + ErrorCode.USER_EMAIL_EXISTS.getCode()).doesNotContain(EMAIL);
     }
 
     private ProceedingJoinPoint joinPoint(Class<?> type) {

@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.validation.method.ParameterValidationResult;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -85,6 +86,11 @@ public class GlobalExceptionHandler {
         return build(request, ex, ErrorCode.MISSING_PARAMETER, null, ex.getParameterName());
     }
 
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest request) {
+        return build(request, ex, ErrorCode.UNSUPPORTED_MEDIA_TYPE, null);
+    }
+
     @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
     public ResponseEntity<ErrorResponse> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex, HttpServletRequest request) {
         return build(request, ex, ErrorCode.METHOD_NOT_SUPPORTED, null, ex.getMethod());
@@ -135,15 +141,15 @@ public class GlobalExceptionHandler {
     private void logError(HttpServletRequest request, Exception ex, ErrorCode errorCode, Map<String, String> errors, Object[] args) {
 
         String text = "Request failed: " + request.getMethod() + " " + request.getRequestURI()
-                + " -> " + errorCode.getStatus().value() + " " + errorCode.getCode()
-                + " (" + errorCode.getMessageKey() + ") [" + ex.getClass().getSimpleName() + "]"
-                + " args=" + Arrays.toString(args)
-                + (errors != null ? " errors=" + errors : "");
+                + " -> " + errorCode.getStatus().value() + " " + errorCode.getCode();
 
         if (errorCode.getStatus().is5xxServerError()) {
             log.error(text, ex);
         } else {
             log.warn(text);
         }
+
+        log.debug("Request failed details: {} [{}] args={} errors={}",
+                errorCode.getCode(), ex.getClass().getSimpleName(), Arrays.toString(args), errors);
     }
 }

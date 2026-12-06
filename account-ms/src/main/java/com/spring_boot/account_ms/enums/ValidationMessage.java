@@ -14,7 +14,8 @@ public enum ValidationMessage {
     MIN(Keys.MIN),
     DIGITS(Keys.DIGITS),
     ACCOUNT_NUMBER_PATTERN(Keys.ACCOUNT_NUMBER_PATTERN),
-    PASSWORD_STRONG(Keys.PASSWORD_STRONG);
+    PASSWORD_STRONG(Keys.PASSWORD_STRONG),
+    SORT_ALLOWED(Keys.SORT_ALLOWED);
 
     private final String key;
 
@@ -27,6 +28,7 @@ public enum ValidationMessage {
         public static final String DIGITS = "{validation.digits}";
         public static final String ACCOUNT_NUMBER_PATTERN = "{validation.accountNumber.pattern}";
         public static final String PASSWORD_STRONG = "{validation.password.strong}";
+        public static final String SORT_ALLOWED = "{validation.sort.allowed}";
 
         private Keys() {
         }

@@ -1,5 +1,7 @@
-package com.spring_boot.payment_ms.client;
+package com.spring_boot.payment_ms.client.account;
 
+import com.spring_boot.payment_ms.client.account.dto.AccountResponse;
+import com.spring_boot.payment_ms.client.account.dto.DebitRequest;
 import com.spring_boot.payment_ms.enums.ErrorCode;
 import com.spring_boot.payment_ms.exception.AccountServiceUnavailableException;
 import com.spring_boot.payment_ms.exception.BaseException;
@@ -20,12 +22,12 @@ public class AccountClientFallbackFactory implements FallbackFactory<AccountClie
         return new AccountClient() {
 
             @Override
-            public AccountDto getByAccountNumber(String accountNumber) {
+            public AccountResponse getByAccountNumber(String accountNumber) {
                 throw exception;
             }
 
             @Override
-            public AccountDto debit(String accountNumber, DebitRequest request) {
+            public AccountResponse debit(String accountNumber, DebitRequest request) {
                 throw exception;
             }
         };
@@ -36,7 +38,7 @@ public class AccountClientFallbackFactory implements FallbackFactory<AccountClie
             return baseException;
         }
 
-        log.warn("account-ms call failed: {}", cause.toString());
+        log.warn("account-ms call failed: {}", cause.getClass().getSimpleName());
 
         if (cause instanceof CallNotPermittedException) {
             return new AccountServiceUnavailableException(ErrorCode.ACCOUNT_CIRCUIT_OPEN);

@@ -18,7 +18,7 @@ public enum ErrorCode {
     URL_NOT_FOUND("GEN-106", "error.request.urlNotFound", HttpStatus.NOT_FOUND),
     DATA_INTEGRITY_VIOLATION("GEN-107", "error.data.integrity", HttpStatus.CONFLICT),
     CONCURRENT_UPDATE("GEN-108", "error.data.concurrentUpdate", HttpStatus.CONFLICT),
-    INVALID_SORT_FIELD("GEN-109", "error.request.invalidSort", HttpStatus.BAD_REQUEST),
+    UNSUPPORTED_MEDIA_TYPE("GEN-111", "error.request.unsupportedMediaType", HttpStatus.UNSUPPORTED_MEDIA_TYPE),
 
     // ===== Auth: 200-299 =====
     UNAUTHORIZED("AUTH-200", "error.auth.unauthorized", HttpStatus.UNAUTHORIZED),

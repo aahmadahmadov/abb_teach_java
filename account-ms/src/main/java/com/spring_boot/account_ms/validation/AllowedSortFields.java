@@ -1,0 +1,24 @@
+package com.spring_boot.account_ms.validation;
+
+import com.spring_boot.account_ms.enums.ValidationMessage;
+import jakarta.validation.Constraint;
+import jakarta.validation.Payload;
+
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+
+@Target(ElementType.PARAMETER)
+@Retention(RetentionPolicy.RUNTIME)
+@Constraint(validatedBy = AllowedSortFieldsValidator.class)
+public @interface AllowedSortFields {
+
+    String[] value();
+
+    String message() default ValidationMessage.Keys.SORT_ALLOWED;
+
+    Class<?>[] groups() default {};
+
+    Class<? extends Payload>[] payload() default {};
+}

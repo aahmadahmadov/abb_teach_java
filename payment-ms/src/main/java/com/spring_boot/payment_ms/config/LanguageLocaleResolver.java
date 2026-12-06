@@ -9,7 +9,9 @@ import java.util.Locale;
 
 public class LanguageLocaleResolver implements LocaleResolver {
 
-    private static final Locale AZ = Locale.of("az");
+    public static final Locale AZ = Locale.of("az");
+    public static final Locale EN = Locale.of("en");
+    public static final Locale RU = Locale.of("ru");
 
     @Override
     public Locale resolveLocale(HttpServletRequest request) {
@@ -23,11 +25,17 @@ public class LanguageLocaleResolver implements LocaleResolver {
             return AZ;
         }
 
-        String code = lang.split("[,;-]")[0].trim().toLowerCase();
+        String[] parts = lang.split("[,;-]");
+
+        if (parts.length == 0) {
+            return AZ;
+        }
+
+        String code = parts[0].trim().toLowerCase();
 
         return switch (code) {
-            case "en", "eng" -> Locale.of("en");
-            case "ru", "rus" -> Locale.of("ru");
+            case "en", "eng" -> EN;
+            case "ru", "rus" -> RU;
             default -> AZ;
         };
     }

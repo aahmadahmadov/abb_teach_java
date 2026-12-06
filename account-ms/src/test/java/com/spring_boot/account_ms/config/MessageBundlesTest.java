@@ -53,6 +53,15 @@ class MessageBundlesTest {
         assertThat(load(OPENAPI, locale).keySet()).isEqualTo(load(OPENAPI, LanguageLocaleResolver.AZ).keySet());
     }
 
+    @ParameterizedTest
+    @MethodSource(TestData.LOCALES)
+    void openapi_errorMessageExample_equalsRealAccountNotFoundText(Locale locale) throws IOException {
+        String text = load(MESSAGES, locale).getProperty(ErrorCode.ACCOUNT_NOT_FOUND.getMessageKey());
+
+        assertThat(load(OPENAPI, locale).getProperty("api.schema.errorResponse.message.example"))
+                .isEqualTo(text.replace("{0}", "AZ0000000000000099"));
+    }
+
     private Properties load(String baseName, Locale locale) throws IOException {
         String path = baseName + PROPERTIES;
         if (!locale.equals(LanguageLocaleResolver.AZ)) {
